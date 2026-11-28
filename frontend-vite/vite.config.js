@@ -8,7 +8,7 @@ export default defineConfig({
       JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
     ),
   },
-  base: '/premium/',
+  base: '/Chessmate/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',
@@ -18,7 +18,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../public/premium',
-    emptyOutDir: true,
+    outDir: '../public',
+    emptyOutDir: false,
   },
 })

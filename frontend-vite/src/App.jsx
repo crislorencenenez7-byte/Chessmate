@@ -10,8 +10,8 @@ import TournamentPage from './pages/TournamentPage'
 import ClanPage from './pages/ClanPage'
 import ShopPage from './pages/ShopPage'
 
-const API = ''
-const LEGACY_GAME = import.meta.env.VITE_LEGACY_GAME_URL || `${window.location.origin}/`
+const API = window.CHESSMATE_API_URL || ''
+const LEGACY_GAME = import.meta.env.VITE_LEGACY_GAME_URL || `${window.location.origin}/Chessmate/legacy.html`
 const modes = [
   { id: 'ranked', title: 'Ranked Match', desc: 'Challenge players worldwide', icon: Trophy, tag: 'COMPETITIVE' },
   { id: 'friends', title: 'Play with Friends', desc: 'Create or join a private room', icon: Users, tag: 'SOCIAL' },
@@ -66,7 +66,7 @@ export default function App() {
     let mounted = true
     const loadUpdate = async () => {
       try {
-        const response = await fetch('/update.json', { cache: 'no-store' })
+        const response = await fetch(`${import.meta.env.BASE_URL}update.json`, { cache: 'no-store' })
         if (!response.ok) throw new Error('Update schedule unavailable')
         const config = await response.json()
         if (mounted) setUpdateConfig(config)
@@ -109,7 +109,7 @@ export default function App() {
       if (stopped || checking) return
       checking = true
       try {
-        const response = await fetch(`/update.json?check=${Date.now()}`, {
+        const response = await fetch(`${import.meta.env.BASE_URL}update.json?check=${Date.now()}`, {
           cache: 'no-store'
         })
         if (!response.ok) return
@@ -117,7 +117,7 @@ export default function App() {
         if (!config.enabled || !config.scheduledAt ||
             new Date(config.scheduledAt).getTime() > Date.now()) return
 
-        const publishedResponse = await fetch(`/premium/version.json?check=${Date.now()}`, {
+        const publishedResponse = await fetch(`${import.meta.env.BASE_URL}version.json?check=${Date.now()}`, {
           cache: 'no-store'
         })
         if (!publishedResponse.ok) return
@@ -136,7 +136,7 @@ export default function App() {
         if (!newer) return
 
         try {
-          const registration = await navigator.serviceWorker?.getRegistration('/')
+          const registration = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
           if (registration) await registration.update()
         } catch {}
 

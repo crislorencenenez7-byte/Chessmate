@@ -1,8 +1,9 @@
-const CACHE = 'chessmate-shell-v79';
+const CACHE = 'chessmate-shell-v80';
 
 const CORE = [
   './',
   './index.html',
+  './legacy.html',
   './style.css',
   './app.js',
   './pwa.js',
@@ -95,7 +96,8 @@ self.addEventListener('fetch', event => {
 
       return fetch(request).catch(() => {
         if (request.mode === 'navigate') {
-          return caches.match('./index.html');
+          const isLegacy = url.pathname.endsWith('/legacy.html');
+          return caches.match(isLegacy ? './legacy.html' : './index.html');
         }
 
         return Response.error();
