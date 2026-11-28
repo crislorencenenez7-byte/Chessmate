@@ -1,12 +1,15 @@
 {
   "enabled": true,
-  "scheduledAt": "2026-11-28T13:53:31.722Z",
-  "date": "Nov 28, 2026, 9:53 PM (Philippines time)",
-  "title": "ChessMate v2.6.7 Scheduled Update",
+  "scheduledAt": "2026-11-28T17:07:08.347Z",
+  "date": "Nov 29, 2026, 1:07 AM (Philippines time)",
+  "title": "ChessMate v2.6.10 Scheduled Update",
   "description": [
-    "No more Christmas Related Event",
-    "Back December 10"
+    "New Dashboard Design",
+    "Diamond Shop Banner",
+    "Tournament and Clan Features",
+    "Seven Game Modes",
+    "Improved ChessMate Experience"
   ],
-  "version": "2.6.7",
-  "countdownMinutes": 20
+  "version": "2.6.10",
+  "countdownMinutes": 30
 }

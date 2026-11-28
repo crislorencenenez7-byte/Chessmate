@@ -1,7 +1,13 @@
+import fs from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  define: {
+    __CHESSMATE_VERSION__: JSON.stringify(
+      JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+    ),
+  },
   base: '/premium/',
   plugins: [react()],
   server: {

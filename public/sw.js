@@ -1,4 +1,4 @@
-const CACHE = 'chessmate-shell-v75';
+const CACHE = 'chessmate-shell-v76';
 
 const CORE = [
   './',

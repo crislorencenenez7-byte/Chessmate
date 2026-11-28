@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const file = path.join(root, "public", "update.json");
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 const description = process.argv.slice(2).join(" ").trim() ||
-  "ChessMate improvements and new features";
+  "New Dashboard Design | Diamond Shop Banner | Tournament and Clan Features | Seven Game Modes | Improved ChessMate Experience";
 
 const now = new Date();
 const release = new Date(now.getTime() + 30 * 60 * 1000);
