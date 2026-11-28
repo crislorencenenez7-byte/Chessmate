@@ -633,7 +633,7 @@ app.get("/api/tournament/entries", async (req,res) => {
     for(const x of m.rows){
       const ra=x.a_id?await tournamentRoster(x.a_id,season):[], rb=x.b_id?await tournamentRoster(x.b_id,season):[];
       const boards=[]; for(let i=0;i<Math.min(ra.length,rb.length);i++) boards.push({rank:i+1,playerA:ra[i].username,eloA:ra[i].rating,playerB:rb[i].username,eloB:rb[i].rating});
-      matches.push({id:x.id,round:x.round,matchNumber:x.match_number,status:x.status,clanA:x.clan_a,clanB:x.clan_b,winner:x.winner,boards});
+      matches.push({id:x.id,round:x.round,matchNumber:x.match_number,status:x.status,clanAId:x.a_id,clanBId:x.b_id,clanA:x.clan_a,clanB:x.clan_b,winner:x.winner,boards});
     }
     res.json({entries:r.rows,matches,registeredCount:r.rowCount,required:6,champion:matches.find(x=>x.round===3&&x.status==="complete")?.winner||null,format:"Six-clan single-elimination championship. Each clan's players are paired highest ELO vs highest ELO, then descending."});
   } catch(e) { console.error(e); res.status(500).json({error:"Could not load tournament bracket."}); }

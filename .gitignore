@@ -8,3 +8,4 @@ data/*.db-*
 *.backup
 *.before-*
 .DS_Store
+frontend-vite/.env*

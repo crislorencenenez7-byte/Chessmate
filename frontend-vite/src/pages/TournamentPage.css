@@ -1,0 +1,140 @@
+.tournament-page {
+  display: grid;
+  gap: 16px;
+  color: var(--text);
+}
+
+.tournament-page header > span {
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.tournament-page header h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 27px Outfit, sans-serif;
+  margin: 8px 0;
+}
+
+.tournament-page header h2 svg {
+  color: var(--gold);
+}
+
+.tournament-page header p,
+.tournament-page section p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.tournament-summary,
+.tournament-register,
+.tournament-panel {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.tournament-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tournament-summary > div {
+  display: grid;
+  grid-template-columns: 28px auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.tournament-summary svg {
+  grid-row: span 2;
+  color: var(--gold);
+}
+
+.tournament-summary strong {
+  font: 700 25px Outfit;
+  color: var(--gold);
+}
+
+.tournament-summary span {
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.tournament-register {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.tournament-register h3,
+.tournament-panel h3 {
+  font: 600 16px Outfit;
+  margin: 0;
+}
+
+.tournament-register p {
+  max-width: 480px;
+  margin-bottom: 0;
+}
+
+.tournament-page button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: #14200e;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tournament-page button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.tournament-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+.tournament-panel h3 svg {
+  color: var(--accent);
+}
+
+.tournament-panel article {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.tournament-panel article span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+@media (max-width: 600px) {
+  .tournament-register {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tournament-page header h2 {
+    font-size: 23px;
+  }
+}

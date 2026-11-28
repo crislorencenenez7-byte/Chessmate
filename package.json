@@ -1,6 +1,6 @@
 {
   "name": "chessmate",
-  "version": "2.6.8",
+  "version": "2.6.9",
   "private": true,
   "description": "ChessMate online chess platform",
   "main": "server-postgres.js",

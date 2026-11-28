@@ -155,3 +155,17 @@ The Termux `ship.sh` release script schedules the website update banner for 15 m
 - `game-over` now also carries `finishId`, `boardTheme`, `adminColors` and `matedKing` (all computed on the server). Clients ignore a repeated `game-over` for the same game.
 - Admin Dashboard has an **Admin Royal Board** panel with the real SVG, the royal profile frame and a "Preview Checkmate Animation" button.
 - Service-worker cache advanced to v65 and the new assets added to the precache list.
+
+
+## ChessMate 2.6.9 — Premium Dashboard
+
+- Added a React 19 + Vite premium dashboard under `frontend-vite/`.
+- Diamond Shop banner appears above the seven game-mode cards: Tournament, Ranked, Player vs Computer, Play with Friends, Clan, Board Analysis, and 2 Player.
+- Tournament and Clan have dedicated React page components.
+- Production dashboard files are generated in `public/premium/` and included in the GitHub Pages deployment.
+- The original ChessMate game client and existing Admin features are retained.
+- Admin Coach remains restricted to authenticated Admin users through the existing checks in `public/app.js`.
+
+### Build
+
+Run `cd frontend-vite && npm install && npm run build` to generate the production dashboard in `public/premium/`.
