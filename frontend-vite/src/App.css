@@ -476,3 +476,10 @@ footer span{color:var(--accent);padding:0 6px}
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* FINAL OVERRIDE: Always show exactly 3 dashboard columns */
+.premium-game-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+}
