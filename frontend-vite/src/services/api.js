@@ -15,7 +15,7 @@ export async function api(path, options={}, token=readToken()) {
     headers:{'Content-Type':'application/json', ...(token?{Authorization:`Bearer ${token}`} : {}), ...(options.headers||{})}
   })
   const data = await response.json().catch(()=>({}))
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(data.error || (response.status === 404 ? `API route not found (${response.status}): ${API}/api${path}` : `Request failed (${response.status})`))
   return data
 }
 export const post = (path, body, token) => api(path,{method:'POST',body:JSON.stringify(body)},token)
