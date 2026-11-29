@@ -145,7 +145,7 @@
 .brilliant-move-arrow > path {
   fill: none;
   stroke: #45f0bd;
-  stroke-width: 2.6;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
   marker-end: url(#brilliant-arrow-head);
@@ -193,7 +193,7 @@
     font-size: 9px;
   }
   .brilliant-move-arrow > path {
-    stroke-width: 3.2;
+    stroke-width: 2.35;
   }
 }
 
@@ -202,3 +202,10 @@
     animation: none;
   }
 }
+
+.eval-admin_royal{border-color:#e4c16e;background:linear-gradient(180deg,#49351d,#17130e);color:#ffe4a3}
+.eval-sapphire .eval-rail-track>span{background:linear-gradient(180deg,#9bdcff,#e9f7ff)}
+.eval-obsidian .eval-rail-track>span{background:linear-gradient(180deg,#d6a34d,#fff0c4)}
+.eval-aurora .eval-rail-track>span{background:linear-gradient(180deg,#8bdcff,#f1fcff)}
+.eval-forest .eval-rail-track>span{background:linear-gradient(180deg,#8dbf65,#eaffd7)}
+.eval-classic .eval-rail-track>span,.eval-admin_royal .eval-rail-track>span{background:linear-gradient(180deg,#d9bb79,#fff1c9)}

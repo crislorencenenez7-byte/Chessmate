@@ -1,6 +1,6 @@
 {
   "name": "react-vite-chessmate",
-  "version": "3.0.0",
+  "version": "3.1.1",
   "private": true,
   "description": "ChessMate native React 19 + Vite frontend with the original Node/PostgreSQL backend",
   "main": "server-postgres.js",

@@ -153,12 +153,13 @@ app.post("/api/admin/settings/brilliant-move", adminAuth, async (req, res) => {
 
 app.get("/api/event", async (req, res) => {
   try {
-    const result = await pool.query(
-      "SELECT value FROM app_settings WHERE key=$1",
-      ["raining_tacos_event"]
-    );
+    const result = await pool.query("SELECT value FROM app_settings WHERE key=$1", ["raining_tacos_event"]);
     const value = result.rows[0]?.value || {};
-    res.json({ active: value.active === true, event: "raining-tacos" });
+    const now = Date.now();
+    const start = Date.parse(value.startAt || "");
+    const end = Date.parse(value.endAt || "");
+    const active = Number.isFinite(start) && Number.isFinite(end) && now >= start && now < end;
+    res.json({ active, startAt: value.startAt || null, endAt: value.endAt || null, event: "raining-tacos" });
   } catch (error) {
     console.error("Event status error:", error.message);
     res.status(500).json({ error: "Could not load event status." });
@@ -166,50 +167,54 @@ app.get("/api/event", async (req, res) => {
 });
 
 app.post("/api/admin/event", adminAuth, async (req, res) => {
-  const active = req.body.active;
-  if (typeof active !== "boolean") {
-    return res.status(400).json({ error: "active must be true or false." });
+  const startAt = new Date(req.body.startAt);
+  const endAt = new Date(req.body.endAt);
+  if (!req.body.startAt || !req.body.endAt || !Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime()) || endAt <= startAt) {
+    return res.status(400).json({ error: "Provide valid event start and end dates; end must be later than start." });
   }
-
   try {
-    const value = { active, event: "raining-tacos" };
+    const value = { event: "raining-tacos", startAt: startAt.toISOString(), endAt: endAt.toISOString() };
     await pool.query(
-      `INSERT INTO app_settings(key,value,updated_at)
-       VALUES($1,$2::jsonb,NOW())
-       ON CONFLICT(key) DO UPDATE
-       SET value=EXCLUDED.value, updated_at=NOW()`,
+      `INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())
+       ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`,
       ["raining_tacos_event", JSON.stringify(value)]
     );
-    io.emit("event-state", value);
-    res.json({ success: true, ...value });
+    const active = Date.now() >= startAt.getTime() && Date.now() < endAt.getTime();
+    io.emit("event-state", { ...value, active });
+    res.json({ success: true, ...value, active });
   } catch (error) {
     console.error("Event update error:", error.message);
     res.status(500).json({ error: "Could not update event." });
   }
 });
 
-app.post("/api/admin/announcement", adminAuth, (req, res) => {
-  const message = String(req.body.message || "").trim();
-
-  if (!message || message.length > 180) {
-    return res.status(400).json({ error: "Announcement must be 1–180 characters." });
+app.get("/api/announcement", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT value FROM app_settings WHERE key=$1", ["global_announcement"]);
+    res.json({ announcement: result.rows[0]?.value || null });
+  } catch (error) {
+    res.status(500).json({ error: "Could not load announcement." });
   }
+});
 
+app.post("/api/admin/announcement", adminAuth, async (req, res) => {
+  const message = String(req.body.message || "").trim();
+  if (!message || message.length > 180) return res.status(400).json({ error: "Announcement must be 1–180 characters." });
   const username = req.admin.username;
-  const role = username.toLowerCase() === "crislorence"
-    ? "OWNER"
-    : "ADMIN";
-
-  const announcement = {
-    id: crypto.randomUUID(),
-    username,
-    role,
-    verified: true,
-    message
-  };
-
-  io.emit("global-announcement", announcement);
-  res.json({ success: true });
+  const role = username.toLowerCase() === "crislorence" ? "OWNER" : "ADMIN";
+  const announcement = { id: crypto.randomUUID(), username, role, verified: true, message, createdAt: new Date().toISOString() };
+  try {
+    await pool.query(
+      `INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())
+       ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`,
+      ["global_announcement", JSON.stringify(announcement)]
+    );
+    io.emit("global-announcement", announcement);
+    res.json({ success: true, announcement });
+  } catch (error) {
+    console.error("Announcement save error:", error.message);
+    res.status(500).json({ error: "Could not publish announcement." });
+  }
 });
 
 // OWNER for the owner account, ADMIN for other verified admins (same rule as the announcement panel).
@@ -428,6 +433,7 @@ const COSMETICS = {
   avatar_crown: { type: "avatar", name: "Royal Crown", price: 6, description: "A golden crown profile emblem." },
   avatar_dragon: { type: "avatar", name: "Dragon", price: 8, description: "A dragon profile emblem." },
   avatar_phoenix: { type: "avatar", name: "Phoenix", price: 8, description: "A phoenix profile emblem." },
+  board_admin_royal: { type: "board", name: "Admin Royal Board", price: -1, reward: true, adminOnly: true, description: "Verified Admin and Owner exclusive royal chessboard." },
   avatar_knight: { type: "avatar", name: "Knight", price: 0, description: "Default ChessMate avatar." },
   avatar_tournament_laurel: { type: "avatar", name: "Tournament Laurel", price: -1, reward: true, description: "Tournament-only profile reward." },
   board_tournament_slate: { type: "board", name: "Slate Arena", price: -1, reward: true, description: "A modest tournament reward board." }
@@ -468,7 +474,7 @@ app.post("/api/economy/topup", auth, async (req, res) => {
 app.post("/api/economy/purchase", auth, async (req, res) => {
   const key = String(req.body.key || "");
   const item = COSMETICS[key];
-  if (key === "board_admin_royal") return res.status(403).json({ error: "The Admin Royal Board is not available in the shop." });
+  if (key === "board_admin_royal") return res.status(403).json({ error: "The Admin Royal Board can only be equipped by verified Admin and Owner accounts." });
   if (!item || item.reward === true || item.price < 0) return res.status(400).json({ error: "This cosmetic is not available for direct purchase." });
   const client = await pool.connect();
   try {
@@ -497,7 +503,14 @@ app.post("/api/economy/purchase", auth, async (req, res) => {
 });
 app.post("/api/economy/equip", auth, async (req, res) => {
   const key = String(req.body.key || ""), item = COSMETICS[key];
-  if (key === "board_admin_royal") return res.status(403).json({ error: "The Admin Royal Board cannot be equipped." });
+  if (key === "board_admin_royal") {
+    try {
+      const admin = await pool.query("SELECT is_admin FROM users WHERE id=$1", [req.user.id]);
+      if (admin.rows[0]?.is_admin !== true) return res.status(403).json({ error: "The Admin Royal Board is for verified Admin and Owner accounts only." });
+      const result = await pool.query("UPDATE users SET board_key=$1 WHERE id=$2 RETURNING diamonds,avatar_key,board_key", [key, req.user.id]);
+      return res.json({ success: true, ...profilePayload(result.rows[0]) });
+    } catch (e) { return res.status(500).json({ error: "Could not equip Admin Royal Board." }); }
+  }
   if (!item) return res.status(400).json({ error: "Unknown cosmetic." });
   try {
     const own = item.price === 0 ? true : (await pool.query("SELECT 1 FROM cosmetic_purchases WHERE user_id=$1 AND cosmetic_key=$2", [req.user.id,key])).rowCount > 0;

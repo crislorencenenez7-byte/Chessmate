@@ -25,7 +25,7 @@ const BOT_PROFILES = [
   { id:'stockfish', name:'Stockfish 19 Lite', rating:'3000+', level:4, avatar:'stockfish' },
 ]
 
-export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null }) {
+export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null, alwaysShowBrilliantMove=false }) {
   const [game, setGame] = useState(() => new Chess())
   const [fen, setFen] = useState(() => game.fen())
   const [selected, setSelected] = useState('')
@@ -119,7 +119,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   }
 
   useEffect(()=>{
-    if(!isAi||!user?.isAdmin||!engineRef.current?.ready||isOver)return
+    if(!isAi||(!user?.isAdmin&&!alwaysShowBrilliantMove)||!engineRef.current?.ready||isOver)return
     let cancelled=false
     engineRef.current.analyze(fen,{depth:14,multipv:5,movetime:1100}).then(analysis=>{
       if(cancelled)return
@@ -128,7 +128,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
       setAdminHint(brilliant||great||best||fallback)
     }).catch(()=>{})
     return()=>{cancelled=true}
-  },[fen,isAi,isOver,user?.isAdmin,engineState])
+  },[fen,isAi,isOver,user?.isAdmin,alwaysShowBrilliantMove,engineState])
 
   useEffect(()=>{
     if(!isAnalysis || !engineRef.current?.ready || isOver) return
@@ -226,9 +226,9 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
     setSelected(''); setTargets([]); setThinking(false); setPromotion(null); setPremoveDraft(null);setAnalysisLines([]);setEvalText('0.0');setEvalPercent(50);setReviewResults([]);setAdminHint(null);finaleRef.current='';setFinaleReady(false)
   }
 
-  const arrowFrom = isAi && user?.isAdmin && adminHint?.from
+  const arrowFrom = isAi && (user?.isAdmin||alwaysShowBrilliantMove) && adminHint?.from
     ? squareCenter(adminHint.from, orientation) : null
-  const arrowTo = isAi && user?.isAdmin && adminHint?.to
+  const arrowTo = isAi && (user?.isAdmin||alwaysShowBrilliantMove) && adminHint?.to
     ? squareCenter(adminHint.to, orientation) : null
 
   return <section className={`native-game theme-${fx || 'classic'}`}>
@@ -261,7 +261,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
             })}
             {arrowFrom && arrowTo && <svg className="brilliant-move-arrow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={`Suggested move ${adminHint.from} to ${adminHint.to}`}>
               <defs>
-                <marker id="brilliant-arrow-head" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+                <marker id="brilliant-arrow-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
                   <path d="M0 0 L7 3.5 L0 7 Z" />
                 </marker>
               </defs>
@@ -272,12 +272,11 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
           {result && (result.reason!=='checkmate'||finaleReady) && <div className={`checkmate-overlay ${fx || 'classic'}`}><div className="finale-sparkles">{Array.from({length:26},(_,i)=><i key={i} style={{'--i':i}}>{['✦','✧','♛','❖','❄'][i%5]}</i>)}</div><div className="finale-content"><span>CHESSMATE ARENA</span><strong>{result.title}</strong><p>{result.detail}</p><button onClick={reset}>Play again</button></div></div>}
         </div>
         </div>
-        <div className="player-strip bottom-player"><div className="player-avatar">{isAi ? '♙' : '♟'}</div><div><b>{isAi ? (user?.username || 'You') : online ? (online.players?.find(p=>p.color===(orientation==='w'?'white':'black'))?.username || (orientation==='w'?'White Player':'Black Player')) : (orientation==='w'?'White Player':'Black Player')}</b><small>{isAi ? 'Your side · White' : 'Player seat'}</small></div><span className="turn-pill">{game.turn()==='w'?'WHITE TO MOVE':'BLACK TO MOVE'}</span></div>
       </div>
       <aside className="game-side-panel">
         <div className="game-control-card"><div className="panel-kicker">GAME STATUS</div><h3>{result?.title || (thinking?'Opponent thinking…':game.isCheck()?'King in check': 'Game in progress')}</h3><p>{result?.detail || `${history.length} half-moves played`}</p><div className="game-actions"><button onClick={reset} disabled={!!online}>↻ New game</button>{online&&<button onClick={()=>setPremove(v=>!v)} className={premove?'active':''}>⇢ Premove {premove?'On':'Off'}</button>}<button onClick={()=>setSound(v=>!v)}>{sound?'♫ Sound On':'♪ Sound Off'}</button></div></div>
         {isAi && <div className="game-control-card"><div className="panel-kicker">AI OPPONENT</div><label>Opponent<select value={bot.id} onChange={e=>{const next=BOT_PROFILES.find(b=>b.id===e.target.value)||BOT_PROFILES[4];setBot(next);setLevel(next.level)}}>{BOT_PROFILES.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Difficulty<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{LEVELS.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label></div>}
-        <div className="game-control-card"><div className="panel-kicker">BOARD COLLECTION</div><div className="theme-picker">{[...new Set(['classic',initialTheme])].map(t=><button key={t} onClick={()=>setTheme(t)} className={theme===t?'chosen':''} title={t.replace('board_','')}>{t==='classic'?'♟':t==='board_sapphire'?'💠':t==='board_obsidian'?'♛':t==='board_aurora'?'❄':'🍃'}</button>)}</div><p className="fine-print">Classic and your currently equipped board are available in this match.</p></div>
+        <div className="game-control-card"><div className="panel-kicker">BOARD COLLECTION</div><div className="theme-picker">{[...new Set(['classic',initialTheme])].map(t=><button key={t} onClick={()=>setTheme(t)} className={theme===t?'chosen':''} title={t.replace('board_','')}>{t==='classic'?'♟':t==='board_sapphire'?'💠':t==='board_obsidian'?'♛':t==='board_aurora'?'❄':t==='board_admin_royal'?'♛':'🍃'}</button>)}</div><p className="fine-print">Classic and your currently equipped board are available in this match.</p></div>
 
         {isAi&&user?.isAdmin&&adminHint&&<div className="game-control-card admin-coach-card"><div className="panel-kicker">ADMIN MOVE COACH</div><h3>{adminHint.result?.key?CLASSES[adminHint.result.key]?.label:'Recommended move'}</h3><p>Move {adminHint.from} → {adminHint.to}. Priority: Brilliant, Great, Best, then strongest available line.</p></div>}
         <div className="game-control-card review-card"><div className="panel-kicker">GAME REVIEW</div><label className="review-toggle"><span>AI Coach voice feedback</span><input type="checkbox" checked={coachVoice} onChange={e=>setCoachVoice(e.target.checked)}/></label><button onClick={runGameReview} disabled={reviewBusy||!history.length}>{reviewBusy?'Reviewing moves…':'Analyze game'}</button>{reviewResults.length>0&&<ol>{reviewResults.map(r=><li key={r.ply}><span>{r.ply}.</span> {r.san}<b className={`move-${r.key}`}>{r.glyph} {r.label}</b></li>)}</ol>}</div>
