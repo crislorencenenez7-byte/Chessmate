@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from '../../vendor/chess.js'
-import { Engine, LEVELS } from '../../engine/stockfish.js'
+import { Engine } from '../../engine/stockfish.js'
 import { classifyMove, CLASSES, whiteScore } from '../../engine/classify.js'
 import { checkmateBurst, lightningStrike, resolveFx } from '../effects/legacy-themes.js'
 import { playThemeMate } from '../effects/legacy-mate-fx.js'
@@ -25,7 +25,7 @@ const BOT_PROFILES = [
   { id:'stockfish', name:'Stockfish 19 Lite', rating:'3000+', level:4, avatar:'stockfish' },
 ]
 
-export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null, alwaysShowBrilliantMove=false }) {
+export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null, alwaysShowBrilliantMove=false, availableBoards=[] }) {
   const [game, setGame] = useState(() => new Chess())
   const [fen, setFen] = useState(() => game.fen())
   const [selected, setSelected] = useState('')
@@ -33,7 +33,8 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   const [lastMove, setLastMove] = useState(null)
   const [history, setHistory] = useState([])
   const [orientation, setOrientation] = useState('w')
-  const [theme, setTheme] = useState(()=>mode==='ai'&&user?.isAdmin?'board_admin_royal':initialTheme)
+  const [theme, setTheme] = useState(()=>mode==='ai'&&user?.isAdmin&&initialTheme==='classic'?'board_admin_royal':initialTheme)
+  const [aiReady,setAiReady]=useState(mode!=='ai')
   const [bot, setBot] = useState(BOT_PROFILES[4])
   const [level, setLevel] = useState(3)
   const [engineState, setEngineState] = useState('idle')
@@ -57,6 +58,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   const fx = resolveFx(theme)
   const isAi = mode === 'ai'
   const isAnalysis = mode === 'analysis'
+  const showEvaluation = isAi || isAnalysis
   const isOver = game.isGameOver()
 
   useEffect(()=>{if(online?.color)setOrientation(online.color==='black'?'b':'w')},[online?.color])
@@ -131,7 +133,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   },[fen,isAi,isOver,user?.isAdmin,alwaysShowBrilliantMove,engineState])
 
   useEffect(()=>{
-    if(!isAnalysis || !engineRef.current?.ready || isOver) return
+    if(!showEvaluation || !engineRef.current?.ready || isOver) return
     let cancelled=false
     engineRef.current.analyze(fen,{depth:12,multipv:3,movetime:1000}).then(data=>{
       if(cancelled)return
@@ -140,7 +142,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
       if(best){setEvalText(best.mate!==null?`M${best.mate}`:`${(best.cp/100).toFixed(1)}`);const ws=whiteScore(data);if(ws)setEvalPercent(ws.mate!==null?(ws.mate>0?100:0):Math.max(0,Math.min(100,50+ws.cp/40)))}
     }).catch(()=>{})
     return ()=>{cancelled=true}
-  },[fen,isAnalysis,isOver,engineState])
+  },[fen,showEvaluation,isOver,engineState])
 
   function commit(nextGame, move, remote=false) {
     const nextFen = nextGame.fen()
@@ -231,13 +233,27 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   const arrowTo = isAi && (user?.isAdmin||alwaysShowBrilliantMove) && adminHint?.to
     ? squareCenter(adminHint.to, orientation) : null
 
+  if (isAi && !aiReady) {
+    const boards = [
+      {key:'classic',name:'Classic',mark:'♟',free:true},
+      {key:'board_sapphire',name:'Royal Sapphire',mark:'💠'},
+      {key:'board_obsidian',name:'Obsidian Royale',mark:'♜'},
+      {key:'board_aurora',name:'Aurora',mark:'❄'},
+      {key:'board_forest',name:'Forest',mark:'🌿'},
+      ...(user?.isAdmin?[{key:'board_admin_royal',name:'Admin Royal',mark:'♛',free:true}]:[]),
+      ...(availableBoards.includes('board_tournament_slate')?[{key:'board_tournament_slate',name:'Slate Arena',mark:'◈'}]:[])
+    ];
+    const canUse = item => item.free || availableBoards.includes(item.key) || initialTheme===item.key;
+    return <section className="native-game ai-setup"><header className="game-topline"><button className="subtle-button" onClick={onExit}>← Back</button><div><span className="eyebrow">CHESSMATE ARENA</span><h1>VS Computer Setup</h1></div></header><div className="ai-setup-panel"><div className="ai-setup-heading"><span className="eyebrow">01 · CHOOSE YOUR OPPONENT</span><h2>Select your rival</h2><p>Pick an opponent and strength before the match begins.</p></div><div className="bot-choice-grid">{BOT_PROFILES.map(profile=><button type="button" key={profile.id} className={`bot-choice ${bot.id===profile.id?'selected':''}`} onClick={()=>{setBot(profile);setLevel(profile.level)}}><span className="bot-avatar">{({beginner:'♟',club:'♞',fischer:'♛',master:'♚',mittens:'🐈',stockfish:'⚙'})[profile.id]}</span><b>{profile.name}</b><small>{profile.rating} ELO</small><i>{bot.id===profile.id?'SELECTED':'SELECT'}</i></button>)}</div><label className="ai-level-label">ENGINE STRENGTH <strong>{['Beginner','Easy','Club','Master','Expert'][Math.max(0,Math.min(4,level))]}</strong><input type="range" min="0" max="4" value={level} onChange={e=>setLevel(Number(e.target.value))}/></label><div className="ai-setup-heading board-choice-heading"><span className="eyebrow">02 · BOARD COLLECTION</span><h2>Choose your board design</h2><p>Unlocked boards and your account's equipped design are available here.</p></div><div className="board-choice-grid">{boards.map(item=><button type="button" key={item.key} disabled={!canUse(item)} className={`board-choice ${theme===item.key?'selected':''} ${!canUse(item)?'locked':''} theme-preview-${item.key.replace('board_','')}`} onClick={()=>setTheme(item.key)}><span>{item.mark}</span><b>{item.name}</b><small>{canUse(item)?(theme===item.key?'SELECTED':'AVAILABLE'):'LOCKED · UNLOCK IN SHOP'}</small></button>)}</div><button className="ai-start-button" onClick={()=>{reset();setAiReady(true)}}>♟ START MATCH</button></div></section>
+  }
+
   return <section className={`native-game theme-${fx || 'classic'}`}>
     <header className="game-topline"><button className="subtle-button" onClick={onExit}>← Back</button><div><span className="eyebrow">CHESSMATE ARENA</span><h1>{mode === 'ai' ? 'Play vs Computer' : mode === 'analysis' ? 'Analysis Board' : mode === 'local' ? 'Two Players' : mode==='ranked'?'Ranked Match':'Play with Friends'}</h1></div><button className="subtle-button" onClick={()=>setOrientation(o=>o==='w'?'b':'w')}>⇅ Flip board</button></header>
     <span id="home-sound-toggle" aria-pressed={sound} hidden/>
     <div className="game-layout">
       <div className="board-column">
-        <div className={`board-stage ${isAnalysis ? 'has-evaluation' : ''}`}>
-          {isAnalysis && <aside className={`eval-rail eval-${theme.replace('board_','')}`} aria-label={`Position evaluation ${evalText}`}>
+        <div className={`board-stage ${showEvaluation ? 'has-evaluation' : ''}`}>
+          {showEvaluation && <aside className={`eval-rail eval-${theme.replace('board_','')}`} aria-label={`Position evaluation ${evalText}`}>
             <span className="eval-rail-label">BLACK</span>
             <div className="eval-rail-track">
               <span style={{height:`${evalPercent}%`}} />
@@ -248,7 +264,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
           <div className="board-frame" ref={boardRef}>
           {['obsidian','aurora','forest'].includes(fx)&&<div className={`theme-particles ${fx}`} aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{'--x':`${(i*41+7)%100}%`,'--delay':`${(i%9)*-.6}s`,'--duration':`${5+(i%5)}s`}}>{fx==='obsidian'?(i%3?'✦':'✧'):fx==='aurora'?(i%2?'❄':'✧'):(i%2?'🍃':'✦')}</i>)}</div>}
           <div className="board-coordinates top">{[...(orientation==='w'?FILES:[...FILES].reverse())].map(x=><span key={x}>{x}</span>)}</div>
-          <div id="board" className="chess-board" role="grid" aria-label="Chess board">
+          <div id="board" className="chess-board" role="grid" aria-label="Chess board" style={theme==='board_admin_royal'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-admin.svg)`,backgroundSize:'100% 100%'}:undefined}>
             {squares.map(({square,piece,row,col}) => {
               const light=(row+col)%2===1
               const isLast=lastMove&&(lastMove.from===square||lastMove.to===square)

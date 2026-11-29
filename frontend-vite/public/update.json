@@ -1,7 +1,7 @@
 {
   "enabled": false,
-  "version": "3.1.3",
-  "title": "ChessMate 3.1.3 — Full System Upgrade",
+  "version": "3.1.4",
+  "title": "ChessMate 3.1.4 — Full System Upgrade",
   "description": [
     "ChessMate frontend and backend release",
     "Admin Dashboard and scheduled event improvements",

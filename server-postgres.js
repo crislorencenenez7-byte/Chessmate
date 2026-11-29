@@ -51,6 +51,9 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+app.get("/api/health", (req, res) => res.json({ ok: true, service: "ChessMate API", version: require("./package.json").version, routes: ["/api/announcement", "/api/event", "/api/economy/equip"] }));
+
+
 function tokenFor(user) {
   return jwt.sign(
     { id: user.id, username: user.username },
@@ -156,10 +159,11 @@ app.get("/api/event", async (req, res) => {
     const result = await pool.query("SELECT value FROM app_settings WHERE key=$1", ["raining_tacos_event"]);
     const value = result.rows[0]?.value || {};
     const now = Date.now();
-    const start = Date.parse(value.startAt || "");
     const end = Date.parse(value.endAt || "");
-    const active = Number.isFinite(start) && Number.isFinite(end) && now >= start && now < end;
-    res.json({ active, startAt: value.startAt || null, endAt: value.endAt || null, event: "raining-tacos" });
+    // A saved schedule is NEVER live until an Admin explicitly presses Start.
+    const expired = value.status === "running" && Number.isFinite(end) && now >= end;
+    const active = value.status === "running" && Number.isFinite(end) && now < end;
+    res.json({ active, status: expired ? "ended" : (value.status || "idle"), startAt: value.startAt || null, endAt: value.endAt || null, event: "raining-tacos" });
   } catch (error) {
     console.error("Event status error:", error.message);
     res.status(500).json({ error: "Could not load event status." });
@@ -167,19 +171,32 @@ app.get("/api/event", async (req, res) => {
 });
 
 app.post("/api/admin/event", adminAuth, async (req, res) => {
-  const startAt = new Date(req.body.startAt);
-  const endAt = new Date(req.body.endAt);
-  if (!req.body.startAt || !req.body.endAt || !Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime()) || endAt <= startAt) {
-    return res.status(400).json({ error: "Provide valid event start and end dates; end must be later than start." });
-  }
+  const action = String(req.body.action || "save").toLowerCase();
   try {
-    const value = { event: "raining-tacos", startAt: startAt.toISOString(), endAt: endAt.toISOString() };
+    const currentResult = await pool.query("SELECT value FROM app_settings WHERE key=$1", ["raining_tacos_event"]);
+    const current = currentResult.rows[0]?.value || {};
+    let value = { ...current, event: "raining-tacos" };
+    if (action === "save") {
+      const startAt = new Date(req.body.startAt);
+      const endAt = new Date(req.body.endAt);
+      if (!req.body.startAt || !req.body.endAt || !Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime()) || endAt <= startAt) {
+        return res.status(400).json({ error: "Provide valid event start and end dates; end must be later than start." });
+      }
+      value = { event: "raining-tacos", startAt: startAt.toISOString(), endAt: endAt.toISOString(), status: "scheduled" };
+    } else if (action === "start") {
+      const end = Date.parse(current.endAt || "");
+      if (!current.startAt || !Number.isFinite(end) || end <= Date.now()) return res.status(400).json({ error: "Save a valid event schedule with an end time in the future before starting." });
+      value = { ...current, status: "running", startedAt: new Date().toISOString() };
+    } else if (action === "end") {
+      value = { ...current, status: "ended", endedAt: new Date().toISOString() };
+    } else return res.status(400).json({ error: "Unknown event action. Use save, start, or end." });
+
     await pool.query(
       `INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())
        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`,
       ["raining_tacos_event", JSON.stringify(value)]
     );
-    const active = Date.now() >= startAt.getTime() && Date.now() < endAt.getTime();
+    const active = value.status === "running" && Date.parse(value.endAt) > Date.now();
     io.emit("event-state", { ...value, active });
     res.json({ success: true, ...value, active });
   } catch (error) {
@@ -857,7 +874,7 @@ function playerOf(room, socketId) {
 //   2. Exclusive Deals     - no Admin; a player has an eligible Exclusive Deals board equipped.
 //   3. Christmas Board     - nothing higher; the free Christmas event board is running.
 //   4. Classic Board       - fallback.
-// The Admin Royal Board is intentionally NOT in COSMETICS: it cannot be bought, equipped or granted.
+// The Admin Royal Board is Admin-only and is never available for purchase.
 // The value is chosen once when the second player sits down and frozen for the life of the room,
 // so both players (and a reconnecting player) always receive the same board.
 // ---------------------------------------------------------------------------
@@ -1325,7 +1342,9 @@ io.on("connection", socket => {
 initDb()
   .then(() => initAdminSettings())
   .then(() => {
-    server.listen(PORT, "0.0.0.0", () => {
+app.use("/api", (req, res) => res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` }));
+
+server.listen(PORT, "0.0.0.0", () => {
       console.log(`ChessMate PostgreSQL server listening on port ${PORT}`);
     });
   })

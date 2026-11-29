@@ -13,14 +13,14 @@ export function CommunityPage({user,onNotice}){
 
 export function AdminPage({user,onNotice,onRefreshAccount}){
  const [message,setMessage]=useState(''),[announcement,setAnnouncement]=useState(null)
- const [startAt,setStartAt]=useState(''),[endAt,setEndAt]=useState('')
+ const [startAt,setStartAt]=useState(''),[endAt,setEndAt]=useState(''),[eventStatus,setEventStatus]=useState('idle')
  const [brilliant,setBrilliant]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[version,setVersion]=useState(null)
  const [topups,setTopups]=useState([]),[tournament,setTournament]=useState({entries:[],matches:[]}),[rewardUser,setRewardUser]=useState(''),[rewardKey,setRewardKey]=useState('avatar_tournament_laurel')
  const [adminBoard,setAdminBoard]=useState(false)
  const localDateTime=value=>{if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';const offset=d.getTimezoneOffset();return new Date(d.getTime()-offset*60000).toISOString().slice(0,16)}
  const loadAdminData=async()=>{
-  const [pending,bracket,ev,ann,wallet]=await Promise.all([api('/admin/economy/pending-topups'),api('/tournament/entries'),api('/event',{},''),api('/announcement',{},''),api('/economy/me')])
-  setTopups(pending.requests||[]);setTournament(bracket);setStartAt(localDateTime(ev.startAt));setEndAt(localDateTime(ev.endAt));setAnnouncement(ann.announcement||null);setAdminBoard(wallet.board==='board_admin_royal')
+  const [pending,bracket,ev,ann,wallet]=await Promise.all([api('/admin/economy/pending-topups'),api('/tournament/entries'),api('/event',{},''),api('/announcement',{},'').catch(e=>({announcement:null,announcementError:e.message})),api('/economy/me')])
+  setTopups(pending.requests||[]);setTournament(bracket);setStartAt(localDateTime(ev.startAt));setEndAt(localDateTime(ev.endAt));setEventStatus(ev.status||'idle');setAnnouncement(ann.announcement||null);setAdminBoard(wallet.board==='board_admin_royal');if(ann.announcementError)setError(`Announcement service needs the latest API deployment: ${ann.announcementError}`)
  }
  useEffect(()=>{if(!user?.isAdmin)return;Promise.all([api('/admin/settings'),fetch(`${import.meta.env.BASE_URL}version.json`,{cache:'no-store'}).then(r=>r.ok?r.json():null),loadAdminData()]).then(([settings,v])=>{setBrilliant(settings.alwaysShowBrilliantMove===true);setVersion(v)}).catch(e=>setError(e.message))},[user])
  const act=async(path,body)=>{setBusy(true);setError('');try{await post(path,body);onNotice?.('Admin operation completed.');return true}catch(e){setError(e.message);return false}finally{setBusy(false)}}
@@ -32,8 +32,9 @@ export function AdminPage({user,onNotice,onRefreshAccount}){
   if(!startAt||!endAt){setError('Set both event start and end dates.');return}
   const start=new Date(startAt),end=new Date(endAt)
   if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){setError('Event end must be later than event start.');return}
-  if(await act('/admin/event',{startAt:start.toISOString(),endAt:end.toISOString()}))await refreshAdmin()
+  if(await act('/admin/event',{action:'save',startAt:start.toISOString(),endAt:end.toISOString()}))await refreshAdmin()
  }
+ const eventAction=async action=>{if(await act('/admin/event',{action}))await refreshAdmin()}
  const toggleBrilliant=async enabled=>{if(await act('/admin/settings/brilliant-move',{enabled}))setBrilliant(enabled)}
  const equipAdminBoard=async()=>{
   if(await act('/economy/equip',{key:'board_admin_royal'})){setAdminBoard(true);await onRefreshAccount?.();onNotice?.('Admin Royal Board equipped.')}
@@ -44,23 +45,22 @@ export function AdminPage({user,onNotice,onRefreshAccount}){
   {error&&<div className="community-error" role="alert">{error}</div>}
   <div className="admin-overview">
    <div><span>RELEASE</span><b>v{version?.version||'—'}</b><small>Current build</small></div>
-   <div><span>EVENT STATUS</span><b>{startAt&&endAt&&new Date(startAt)<=new Date()&&new Date(endAt)>new Date()?'ACTIVE':'SCHEDULED / OFF'}</b><small>Automatic start and end</small></div>
+   <div><span>EVENT STATUS</span><b>{eventStatus==='running'?'RUNNING':eventStatus==='scheduled'?'SCHEDULED':eventStatus==='ended'?'ENDED':'OFF'}</b><small>Automatic start and end</small></div>
    <div><span>ANNOUNCEMENT</span><b>{announcement?.message?'PUBLISHED':'NONE'}</b><small>Persistent home banner</small></div>
   </div>
   <div className="admin-grid">
    <article className="admin-card admin-card-feature">
     <div className="admin-card-head"><span className="admin-icon">✦</span><div><span className="eyebrow">GLOBAL MESSAGE</span><h2>Announcement Center</h2></div></div>
     <textarea value={message} onChange={e=>setMessage(e.target.value)} maxLength={180} placeholder="Write an announcement for every player…" />
-    <div className="admin-field-foot"><small>{message.length}/180 characters</small><button disabled={busy||!message.trim()} onClick={async()=>{if(await act('/admin/announcement',{message})){setMessage('');const a=await api('/announcement',{},'');setAnnouncement(a.announcement||null)}}}>Publish announcement ↗</button></div>
+    <div className="admin-field-foot"><small>{message.length}/180 characters</small><button disabled={busy||!message.trim()} onClick={async()=>{setBusy(true);setError('');try{const result=await post('/admin/announcement',{message});setAnnouncement(result.announcement||null);setMessage('');onNotice?.('Announcement published.')}catch(e){setError(e.message)}finally{setBusy(false)}}}>Publish announcement ↗</button></div>
     {announcement?.message&&<div className="admin-current-announcement"><span>LIVE ANNOUNCEMENT</span><b>{announcement.message}</b><small>Posted by {announcement.username} · {announcement.role}</small></div>}
    </article>
    <article className="admin-card">
     <div className="admin-card-head"><span className="admin-icon">◷</span><div><span className="eyebrow">SCHEDULE CONTROL</span><h2>Event Start & End</h2></div></div>
-    <p className="admin-description">Choose the start and end time. The event banner and event effects follow this schedule automatically.</p>
+    <p className="admin-description">Save the schedule first. The event stays OFF until you press Start. Press End to stop it immediately.</p>
     <label className="admin-label">EVENT START<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>
     <label className="admin-label">EVENT END<input type="datetime-local" value={endAt} onChange={e=>setEndAt(e.target.value)}/></label>
-    <button className="admin-primary" disabled={busy||!startAt||!endAt} onClick={saveEvent}>Save event schedule</button>
-    <small className="admin-help">Times use your device's local timezone.</small>
+    <button className="admin-primary" disabled={busy||!startAt||!endAt} onClick={saveEvent}>Save schedule</button><div className="admin-event-actions"><button className="admin-primary" disabled={busy||!endAt||eventStatus==='running'} onClick={()=>eventAction('start')}>▶ Start Event</button><button className="admin-danger" disabled={busy||eventStatus!=='running'} onClick={()=>eventAction('end')}>■ End Event</button></div><small className="admin-help">Times use your device's local timezone. Saving does not start the event.</small>
    </article>
    <article className="admin-card">
     <div className="admin-card-head"><span className="admin-icon">➤</span><div><span className="eyebrow">CHESS EXPERIENCE</span><h2>Game Settings</h2></div></div>

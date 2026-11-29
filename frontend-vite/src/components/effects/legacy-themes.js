@@ -6,7 +6,8 @@ export const FX_BY_BOARD = {
   board_obsidian: "obsidian",
   board_aurora: "aurora",
   board_forest: "forest",
-  board_admin_royal: "admin"          // Admin Royal Board: server-selected when a verified Admin is seated
+  board_admin_royal: "admin",
+  board_tournament_slate: "tournament_slate"          // Admin Royal Board: server-selected when a verified Admin is seated
 };
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
