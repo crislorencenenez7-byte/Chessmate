@@ -1,17 +1,18 @@
 {
   "id": "./",
-  "name": "ChessMate \u2014 React Edition",
+  "name": "ChessMate",
   "short_name": "ChessMate",
-  "description": "ChessMate native React chess platform.",
+  "description": "ChessMate online chess platform.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0f1216",
   "theme_color": "#0f1216",
   "icons": [
     {
-      "src": "./pieces/wK.svg",
-      "sizes": "any",
+      "src": "./icons/chessmate-icon.svg",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }

@@ -4,6 +4,31 @@ import './index.css'
 import App from './App.jsx'
 import MaintenanceScreen from './MaintenanceScreen.jsx'
 
+
+function showChessMateError(message) {
+  let panel = document.getElementById('chessmate-runtime-error');
+  if (!panel) {
+    panel = document.createElement('pre');
+    panel.id = 'chessmate-runtime-error';
+    Object.assign(panel.style, {
+      position: 'fixed', inset: '0', zIndex: '999999',
+      margin: '0', padding: '24px', overflow: 'auto',
+      background: '#160b0b', color: '#ffb4b4',
+      font: '14px monospace', whiteSpace: 'pre-wrap'
+    });
+    document.body.appendChild(panel);
+  }
+  panel.textContent = 'CHESSMATE RUNTIME ERROR\\n\\n' + message;
+}
+
+window.addEventListener('error', event => {
+  showChessMateError(event.message + '\\n' + (event.error?.stack || ''));
+});
+
+window.addEventListener('unhandledrejection', event => {
+  showChessMateError(String(event.reason?.stack || event.reason));
+});
+
 const maintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE !== 'false'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
