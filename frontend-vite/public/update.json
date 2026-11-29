@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "version": "3.0.0",
+  "title": "ChessMate React Edition",
+  "description": [
+    "Native React migration in progress"
+  ]
+}

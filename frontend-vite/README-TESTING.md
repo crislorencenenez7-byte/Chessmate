@@ -1,69 +1,46 @@
-# ChessMate Complete Testing Package
+# React/Vite ChessMate QA Checklist
 
-This package contains the existing ChessMate application and a React/Vite premium dashboard integration.
+The native React frontend is still under migration verification. The original client is retained only in `migration-source/legacy-public/` and is not used by the active React app.
 
-## Included
-
-- Existing Express + Socket.IO backend (`server-postgres.js`)
-- PostgreSQL schema/migrations (`db.js`)
-- Existing production client and assets (`public/`), including Stockfish WASM, chess pieces, themes, PWA and game client
-- React 19 + Vite dashboard (`frontend-vite/`)
-- React dashboard API integration for register, login, current account, leaderboard and match history
-- Existing full chess gameplay remains available through the original client while the React migration is developed
-
-## Requirements
-
-- Node.js 22.13 or newer
-- PostgreSQL database
-- Existing valid `DATABASE_URL` and a long random `JWT_SECRET`
-
-Do not use production credentials in a shared ZIP. Create a local `.env` in the project root from `.env.example` and supply your own test database credentials.
-
-Example `.env`:
-
-```env
-PORT=3000
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
-JWT_SECRET=replace-with-a-long-random-secret
-FRONTEND_ORIGIN=
-```
-
-The backend intentionally refuses to start without `DATABASE_URL` and `JWT_SECRET`. This package does not contain your private database or credentials.
-
-## Local test setup (Termux)
-
-Terminal 1 — install backend dependencies and start API/game server:
+## Setup
 
 ```bash
-cd ~/ChessMate
-npm ci
-npm run dev
+npm install
+npm install --prefix frontend-vite
 ```
 
-Terminal 2 — install and start React/Vite:
+Start the backend in terminal 1:
 
 ```bash
-cd ~/ChessMate/frontend-vite
-npm ci
-npm run dev
+npm start
 ```
 
-Open `http://localhost:5173/`.
-
-Vite proxies `/api` and `/socket.io` to `http://127.0.0.1:3000`. The dashboard login/register uses the existing `/api/register`, `/api/login`, `/api/me`, `/api/leaderboard`, and `/api/history` endpoints. The existing complete game client remains at `http://localhost:3000/`.
-
-## Production build preview
+Start Vite in terminal 2:
 
 ```bash
-cd ~/ChessMate/frontend-vite
-npm ci
-npm run build
+npm run dev --prefix frontend-vite
 ```
 
-Vite writes the compiled dashboard to `public/premium/`. The existing Express static server and GitHub Pages workflow serve files from `public/`. The premium dashboard will be at `/premium/` after the built `public/` directory is deployed.
+For local QA only, create `frontend-vite/.env.local` with `VITE_MAINTENANCE_MODE=false` to access the in-progress React UI. Keep `.env.production` set to `true` until the migration is approved.
 
-## Important integration status
+## Required manual tests
 
-This is a staged migration, not a completed replacement of every legacy screen. Authentication and dashboard data are connected to the existing backend. The chess game, AI, friends/rooms, admin tools, economy, clans and tournaments still use the existing original ChessMate client. The React dashboard opens that client for gameplay; those screens have not yet been rewritten as React components.
+- [ ] Login, registration, token persistence, logout and expired-token handling.
+- [ ] Leaderboard and authenticated match history.
+- [ ] Local two-player chess: legal moves, castling, en passant, promotion, check, checkmate and draw.
+- [ ] Desktop drag/drop and mobile tap controls.
+- [ ] Board orientation, selected-square and legal-move indicators.
+- [ ] Stockfish worker startup, each difficulty, AI move response and worker cleanup.
+- [ ] Analysis Board MultiPV, evaluation score and engine review labels.
+- [ ] Premove in a real two-player room, including rejected/illegal premoves.
+- [ ] Friends room creation/join, reconnect/resume, opponent move, leave and resignation.
+- [ ] Ranked matchmaking, cancellation, game result and rating updates.
+- [ ] Diamond Shop catalog, balance, purchase, equip, top-up intent and ledger.
+- [ ] Sapphire, Obsidian, Aurora and Forest board effects and theme-specific checkmate finale.
+- [ ] Admin Royal board and finale for a server-verified Admin.
+- [ ] Admin announcement, event start/end, Brilliant setting and role authorization.
+- [ ] Clan create/join, roster, leaderboard and tournament registration/bracket.
+- [ ] PWA installation, service-worker update and offline navigation behavior.
+- [ ] Mobile and desktop browser console, missing assets, accessibility and reduced-motion behavior.
 
-Before deployment, test against a separate PostgreSQL test database and verify login, registration, profile, leaderboard, history, Socket.IO rooms and Stockfish locally. Never point experimental builds at production data unless you deliberately intend to test against it.
+Do not push or deploy until the outstanding checks are completed and explicitly approved.

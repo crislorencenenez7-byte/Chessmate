@@ -1,11 +1,8 @@
 {
-  "enabled": true,
-  "scheduledAt": "2026-11-29T02:50:37.780Z",
-  "date": "Nov 29, 2026, 10:50 AM (Philippines time)",
-  "title": "ChessMate v2.6.16 Scheduled Update",
+  "enabled": false,
+  "version": "3.0.0",
+  "title": "ChessMate React Edition",
   "description": [
-    "Chessmate Under Maintenance"
-  ],
-  "version": "2.6.16",
-  "countdownMinutes": 3
+    "Native React migration in progress"
+  ]
 }

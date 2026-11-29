@@ -362,6 +362,20 @@ app.post("/api/admin/tournament/reward", adminAuth, async (req,res) => {
 // ---------------------------------------------------------------------------
 // Diamonds & cosmetics. All balances and purchases are changed server-side.
 
+app.get("/api/admin/economy/pending-topups", adminAuth, async (req,res) => {
+  try {
+    const r = await pool.query(
+      `SELECT tr.reference,tr.php_amount,tr.diamonds,tr.status,tr.created_at,u.username
+       FROM topup_requests tr JOIN users u ON u.id=tr.user_id
+       WHERE tr.status='pending' ORDER BY tr.created_at ASC`
+    );
+    res.json({ requests: r.rows });
+  } catch(e) {
+    console.error("Pending top-ups:", e.message);
+    res.status(500).json({ error: "Could not load pending top-ups." });
+  }
+});
+
 app.post("/api/admin/economy/verify-topup", adminAuth, async (req,res) => {
   const reference=String(req.body.reference||"").trim();
   const client=await pool.connect();
@@ -594,6 +608,133 @@ async function makeSixClanBracket(season, includedClanId) {
   finally { db.release(); }
 }
 app.post("/api/tournament/register", auth, async (req,res) => {
+  const season = "open-season-1";
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Serialize registrations for this season to prevent more than six clans.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext($1)::bigint)",
+      ["tournament-registration:" + season]
+    );
+
+    const clanResult = await client.query(
+      `SELECT c.id,c.name
+       FROM clan_members cm JOIN clans c ON c.id=cm.clan_id
+       WHERE cm.user_id=$1`,
+      [req.user.id]
+    );
+
+    const clan = clanResult.rows[0];
+    if (!clan) {
+      throw new Error("Join or create a clan in the separate Clan section first.");
+    }
+
+    const rosterResult = await client.query(
+      `SELECT u.id,u.username,u.rating
+       FROM clan_members cm JOIN users u ON u.id=cm.user_id
+       WHERE cm.clan_id=$1
+       ORDER BY u.rating DESC,u.username ASC`,
+      [clan.id]
+    );
+
+    if (rosterResult.rowCount < 3 || rosterResult.rowCount > 5) {
+      throw new Error("Tournament clans must register 3–5 players.");
+    }
+
+    const existing = await client.query(
+      "SELECT id FROM tournament_entries WHERE clan_id=$1 AND season=$2",
+      [clan.id, season]
+    );
+
+    const countBefore = await client.query(
+      "SELECT COUNT(*)::int AS n FROM tournament_entries WHERE season=$1",
+      [season]
+    );
+
+    if (!existing.rowCount && countBefore.rows[0].n >= 6) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        error: "The six-Clan championship roster is already locked for this season."
+      });
+    }
+
+    let entryId = existing.rows[0]?.id;
+
+    if (!entryId) {
+      const inserted = await client.query(
+        `INSERT INTO tournament_entries(clan_id,season)
+         VALUES($1,$2)
+         ON CONFLICT(clan_id,season) DO NOTHING
+         RETURNING id`,
+        [clan.id, season]
+      );
+
+      entryId = inserted.rows[0]?.id;
+
+      if (!entryId) {
+        const found = await client.query(
+          "SELECT id FROM tournament_entries WHERE clan_id=$1 AND season=$2",
+          [clan.id, season]
+        );
+        entryId = found.rows[0]?.id;
+      }
+    }
+
+    if (!entryId) throw new Error("Could not create tournament registration.");
+
+    await client.query(
+      `INSERT INTO tournament_entry_players(entry_id,user_id,rating_at_registration)
+       SELECT $1,u.id,u.rating
+       FROM clan_members cm JOIN users u ON u.id=cm.user_id
+       WHERE cm.clan_id=$2
+       ON CONFLICT(entry_id,user_id) DO NOTHING`,
+      [entryId, clan.id]
+    );
+
+    const registeredRoster = await client.query(
+      `SELECT u.username,tep.rating_at_registration AS rating
+       FROM tournament_entry_players tep
+       JOIN users u ON u.id=tep.user_id
+       WHERE tep.entry_id=$1
+       ORDER BY tep.rating_at_registration DESC,u.username ASC`,
+      [entryId]
+    );
+
+    if (registeredRoster.rowCount < 3 || registeredRoster.rowCount > 5) {
+      throw new Error("The registered tournament roster must contain 3–5 players.");
+    }
+
+    const count = await client.query(
+      "SELECT COUNT(*)::int AS n FROM tournament_entries WHERE season=$1",
+      [season]
+    );
+
+    await client.query("COMMIT");
+
+    // Generate the bracket after registration commits.
+    if (count.rows[0].n >= 6) {
+      await makeSixClanBracket(season, clan.id);
+    }
+
+    res.json({
+      success: true,
+      clan,
+      roster: registeredRoster.rows,
+      registeredClans: count.rows[0].n,
+      format: "Six-clan championship. Two opening matches, two semifinal byes, then the championship. In each clan match, highest ELO faces highest ELO, descending."
+    });
+  } catch(e) {
+    try { await client.query("ROLLBACK"); } catch {}
+    console.error("Tournament registration:", e);
+    res.status(400).json({error:e.message || "Could not register clan."});
+  } finally {
+    client.release();
+  }
+});
+app.get("/api/tournament/entries", async (req,res) => {
   const season="open-season-1";
   try {
     const c=await pool.query("SELECT c.id,c.name FROM clan_members cm JOIN clans c ON c.id=cm.clan_id WHERE cm.user_id=$1",[req.user.id]);
@@ -633,7 +774,7 @@ app.get("/api/tournament/entries", async (req,res) => {
     for(const x of m.rows){
       const ra=x.a_id?await tournamentRoster(x.a_id,season):[], rb=x.b_id?await tournamentRoster(x.b_id,season):[];
       const boards=[]; for(let i=0;i<Math.min(ra.length,rb.length);i++) boards.push({rank:i+1,playerA:ra[i].username,eloA:ra[i].rating,playerB:rb[i].username,eloB:rb[i].rating});
-      matches.push({id:x.id,round:x.round,matchNumber:x.match_number,status:x.status,clanAId:x.a_id,clanBId:x.b_id,clanA:x.clan_a,clanB:x.clan_b,winner:x.winner,boards});
+      matches.push({id:x.id,round:x.round,matchNumber:x.match_number,status:x.status,clanA:x.clan_a,clanB:x.clan_b,clanAId:x.a_id,clanBId:x.b_id,a_id:x.a_id,b_id:x.b_id,winner:x.winner,boards});
     }
     res.json({entries:r.rows,matches,registeredCount:r.rowCount,required:6,champion:matches.find(x=>x.round===3&&x.status==="complete")?.winner||null,format:"Six-clan single-elimination championship. Each clan's players are paired highest ELO vs highest ELO, then descending."});
   } catch(e) { console.error(e); res.status(500).json({error:"Could not load tournament bracket."}); }

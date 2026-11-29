@@ -1,426 +1,76 @@
-import { useCallback, useEffect, useState } from 'react'
-import {
-  Crown, Swords, Users, Cpu, ChartNoAxesCombined, Trophy, History, Gem,
-  Settings, Search, Bell, ChevronRight, Zap, Shield, CircleUserRound,
-  Menu, X, Sparkles, Clock3, ArrowUpRight, LogIn, LogOut, UserPlus,
-  RefreshCw, ExternalLink
-} from 'lucide-react'
+import { useCallback,useEffect,useRef,useState } from 'react'
+import { io } from 'socket.io-client'
+import { Crown,Swords,Users,Cpu,ChartNoAxesCombined,Trophy,History,Bell,ChevronRight,Zap,Shield,Menu,X,LogIn,LogOut,UserPlus,RefreshCw,ShoppingBag,UserCircle,Castle } from 'lucide-react'
+import ChessBoard from './components/board/ChessBoard.jsx'
+import DiamondShop from './components/shop/DiamondShop.jsx'
+import HomeDashboard from './pages/HomeDashboard.jsx'
+import AdminRoyalAvatar from './components/admin/AdminRoyalAvatar.jsx'
+import { AdminPage,CommunityPage } from './pages/CommunityAdmin.jsx'
+import { api,post,readToken,saveToken } from './services/api.js'
 import './App.css'
-import TournamentPage from './pages/TournamentPage'
-import ClanPage from './pages/ClanPage'
-import ShopPage from './pages/ShopPage'
+import './components/effects/legacy-effects.css'
 
-const API = window.CHESSMATE_API_URL || ''
-const LEGACY_GAME = import.meta.env.VITE_LEGACY_GAME_URL || `${window.location.origin}/Chessmate/legacy.html`
-const modes = [
-  { id: 'ranked', title: 'Ranked Match', desc: 'Challenge players worldwide', icon: Trophy, tag: 'COMPETITIVE' },
-  { id: 'friends', title: 'Play with Friends', desc: 'Create or join a private room', icon: Users, tag: 'SOCIAL' },
-  { id: 'ai', title: 'Play vs Computer', desc: 'Train against Stockfish-powered AI', icon: Cpu, tag: 'AI OPPONENT' },
-  { id: 'local', title: 'Two Players', desc: 'Play on the same device', icon: Swords, tag: 'LOCAL' },
-  { id: 'analysis', title: 'Analysis Board', desc: 'Explore positions and moves', icon: ChartNoAxesCombined, tag: 'IMPROVE' },
-  { id: 'leaderboard', title: 'Leaderboard', desc: 'See the top ChessMate players', icon: Crown, tag: 'RANKINGS' },
+const API=window.CHESSMATE_API_URL||''
+function TacoRain(){useEffect(()=>{let timer=null;const play=()=>{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{const ctx=window.__cmTacoAudioContext||(window.__cmTacoAudioContext=new AC());if(ctx.state!=='running')return;[659.25,783.99,987.77,783.99].forEach((f,i)=>{const t=ctx.currentTime+i*.13,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.075,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+.19);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.2)})}catch{}};const unlock=()=>{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const ctx=window.__cmTacoAudioContext||(window.__cmTacoAudioContext=new AC());ctx.resume().then(play).catch(()=>{})}if(!timer)timer=window.setInterval(play,1450)};window.addEventListener('pointerdown',unlock,{passive:true});return()=>{window.removeEventListener('pointerdown',unlock);if(timer)clearInterval(timer)}},[]);return <div className="taco-rain-layer" aria-hidden="true">{Array.from({length:24},(_,i)=><span key={i} style={{left:`${(i*37+11)%100}%`,animationDelay:`${(i%8)*-.8}s`,animationDuration:`${5+(i%5)}s`,fontSize:`${22+(i%4)*7}px`}}>🌮</span>)}</div>}
+
+const MODES=[
+ {id:'ranked',title:'Ranked Match',desc:'Challenge players near your rating',icon:Trophy,tag:'COMPETITIVE'},
+ {id:'friends',title:'Play with Friends',desc:'Create or join a private room',icon:Users,tag:'SOCIAL'},
+ {id:'ai',title:'Play vs Computer',desc:'Train against Stockfish-powered AI',icon:Cpu,tag:'AI OPPONENT'},
+ {id:'local',title:'Two Players',desc:'Play on the same device',icon:Swords,tag:'LOCAL'},
+ {id:'analysis',title:'Analysis Board',desc:'Explore positions and moves',icon:ChartNoAxesCombined,tag:'IMPROVE'},
 ]
-const navigation = [
-  { label: 'Overview', icon: ChartNoAxesCombined },
-  { label: 'Leaderboard', icon: Trophy },
-  { label: 'Game History', icon: History },
-  { label: 'Tournament', icon: Trophy },
-  { label: 'Clan', icon: Users },
-  { label: 'Shop', icon: Gem },
-]
-const readToken = () => {
-  try { return localStorage.getItem('chessmate_token') || localStorage.getItem('cm_token') || '' } catch { return '' }
-}
-async function request(path, options = {}, token = readToken()) {
-  const response = await fetch(`${API}/api${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`)
-  return data
-}
+const NAV=[['Overview',ChartNoAxesCombined],['Leaderboard',Trophy],['Game History',History],['Diamond Shop',ShoppingBag],['Profile',UserCircle],['Clans & Tournament',Castle]]
 
-export default function App() {
-  const [active, setActive] = useState('Overview')
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(readToken)
-  const [authOpen, setAuthOpen] = useState(false)
-  const [authMode, setAuthMode] = useState('login')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [leaderboard, setLeaderboard] = useState([])
-  const [history, setHistory] = useState([])
-  const [loadingData, setLoadingData] = useState(false)
-  const [legacyMode, setLegacyMode] = useState('')
+export default function App(){
+ const [active,setActive]=useState('Overview'),[menuOpen,setMenuOpen]=useState(false)
+ const [user,setUser]=useState(null),[token,setToken]=useState(readToken),[authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState('login')
+ const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
+ const [leaderboard,setLeaderboard]=useState([]),[history,setHistory]=useState([]),[loading,setLoading]=useState(false),[profile,setProfile]=useState(null)
+ const [screen,setScreen]=useState('home'),[gameMode,setGameMode]=useState('local'),[online,setOnline]=useState(null)
+ const [roomCode,setRoomCode]=useState(''),[createdCode,setCreatedCode]=useState(''),[queueStatus,setQueueStatus]=useState('')
+ const [socketReady,setSocketReady]=useState(false),[wallet,setWallet]=useState(null),[eventActive,setEventActive]=useState(false),[installPrompt,setInstallPrompt]=useState(null),[updateConfig,setUpdateConfig]=useState(null),[updateRemaining,setUpdateRemaining]=useState(null)
+ const socketRef=useRef(null)
+ const userRef=useRef(user)
+ useEffect(()=>{userRef.current=user},[user])
+ const loadPublic=useCallback(async()=>{try{const d=await api('/leaderboard',{},'');setLeaderboard(d.players||[])}catch(e){setNotice(`Leaderboard: ${e.message}`)}},[])
+ const loadAccount=useCallback(async t=>{if(!t){setUser(null);setHistory([]);return}try{const [me,games]=await Promise.all([api('/me',{},t),api('/history',{},t)]);setUser(me.user);setHistory(games.matches||[])}catch(e){saveToken('');setToken('');setUser(null);setHistory([]);setNotice(e.message)}},[])
+ useEffect(()=>{loadPublic()},[loadPublic]);useEffect(()=>{loadAccount(token)},[token,loadAccount])
+ useEffect(()=>{
+  let alive=true
+  const loadEvent=()=>api('/event',{},'').then(d=>{if(alive)setEventActive(d.active===true)}).catch(()=>{})
+  loadEvent();const eventTimer=setInterval(loadEvent,45000)
+  const install=e=>{e.preventDefault();setInstallPrompt(e)}
+  window.addEventListener('beforeinstallprompt',install)
+  fetch(`${import.meta.env.BASE_URL}update.json`,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(c=>{if(!alive||!c?.enabled||!c.scheduledAt)return;const end=Date.parse(c.scheduledAt);if(!Number.isFinite(end))return;setUpdateConfig(c);setUpdateRemaining(Math.max(0,end-Date.now()))}).catch(()=>{})
+  return()=>{alive=false;clearInterval(eventTimer);window.removeEventListener('beforeinstallprompt',install)}
+ },[])
+ useEffect(()=>{if(!updateConfig||updateRemaining===null||updateRemaining<=0)return;const tick=()=>setUpdateRemaining(Math.max(0,Date.parse(updateConfig.scheduledAt)-Date.now()));const id=setInterval(tick,1000);return()=>clearInterval(id)},[updateConfig,updateRemaining===null,updateRemaining<=0])
+ useEffect(()=>{if(!updateConfig||updateRemaining!==0)return;let active=true;navigator.serviceWorker?.getRegistration().then(reg=>{if(active)reg?.update().catch(()=>{})});return()=>{active=false}},[updateConfig,updateRemaining])
+ useEffect(()=>{if(!token)return;const socket=io(API||undefined,{transports:['websocket','polling'],reconnection:true});socketRef.current=socket;socket.on('connect',()=>socket.emit('authenticate',token,res=>{if(res?.ok)setSocketReady(true);else setNotice(res?.error||'Socket authentication failed.')}));socket.on('disconnect',()=>setSocketReady(false));socket.on('connect_error',e=>setNotice(`Multiplayer connection: ${e.message}`));socket.on('opponent-left',()=>setNotice('Your opponent left the room.'));socket.on('notice',setNotice);socket.on('global-announcement',d=>setNotice(`${d.username} · ${d.role}: ${d.message}`));socket.on('event-state',d=>setEventActive(d.active===true));socket.on('room-created',d=>{setCreatedCode(d.code);setQueueStatus(`Room ${d.code} created. Share the code with your friend.`)});const ready=d=>{setOnline({socket,code:d.code,color:d.players?.find(p=>p.username===userRef.current?.username)?.color||'white',players:d.players||[],boardTheme:d.boardTheme});setGameMode(d.ranked?'ranked':'friends');setScreen('game');setQueueStatus('')};socket.on('room-ready',ready);socket.on('ranked-matched',ready);socket.on('room-resume',d=>{setOnline({socket,code:d.code,color:d.color,players:d.players||[]});setGameMode('friends');setScreen('game')});socket.on('queue-status',setQueueStatus);return()=>{socket.disconnect();socketRef.current=null;setSocketReady(false)}},[token])
+ const authenticate=async e=>{e.preventDefault();setBusy(true);setNotice('');try{const d=await post(`/${authMode==='login'?'login':'register'}`,{username:username.trim(),password},'');saveToken(d.token);setToken(d.token);setUser(d.user);setAuthOpen(false);setPassword('');setNotice(`Welcome, ${d.user.username}.`)}catch(e){setNotice(e.message)}finally{setBusy(false)}}
+ const logout=()=>{socketRef.current?.disconnect();saveToken('');setToken('');setUser(null);setHistory([]);setWallet(null);setOnline(null);setScreen('home');setNotice('You have logged out.')}
+ const refresh=async()=>{setLoading(true);await loadPublic();await loadAccount(token);setLoading(false);setNotice('ChessMate data refreshed.')}
+ const go=name=>{setActive(name);setScreen('home');setMenuOpen(false);if(name==='Profile'&&user)api(`/profile/${encodeURIComponent(user.username)}`).then(d=>setProfile(d.profile)).catch(e=>setNotice(e.message))}
+ const startGame=mode=>{if(mode==='friends'||mode==='ranked'){if(!user){setAuthOpen(true);setNotice('Log in to play online.');return}setGameMode(mode);setScreen('lobby');return}setGameMode(mode);setOnline(null);setScreen('game')}
+ const createRoom=()=>{if(!socketRef.current||!socketReady){setNotice('Connecting to multiplayer server…');return}setCreatedCode('');socketRef.current.emit('create-room')}
+ const joinRoom=()=>{if(!socketRef.current||!socketReady){setNotice('Connecting to multiplayer server…');return}socketRef.current.emit('join-room',roomCode.trim().toUpperCase())}
+ const rankedQueue=()=>{if(!socketRef.current||!socketReady){setNotice('Connecting to multiplayer server…');return}setQueueStatus('Searching for an opponent…');socketRef.current.emit('ranked-queue')}
+ const cancelQueue=()=>{socketRef.current?.emit('cancel-queue');setQueueStatus('Search cancelled.')}
+ const exitGame=()=>{if(online)online.socket.emit('leave-room',online.code);setOnline(null);setScreen('home');setActive('Overview')}
 
-  const [updateConfig, setUpdateConfig] = useState(null)
-  const [clockNow, setClockNow] = useState(Date.now())
-
-  useEffect(() => {
-    let mounted = true
-
-    fetch(`${import.meta.env.BASE_URL}update.json`, { cache: 'no-store' })
-      .then(response => {
-        if (!response.ok) throw new Error('Update config unavailable')
-        return response.json()
-      })
-      .then(config => {
-        if (mounted && config.enabled && config.scheduledAt) {
-          const scheduled = new Date(config.scheduledAt).getTime()
-          if (Number.isFinite(scheduled)) setUpdateConfig(config)
-        }
-      })
-      .catch(() => {
-        if (mounted) setUpdateConfig(null)
-      })
-
-    const clock = window.setInterval(() => {
-      setClockNow(Date.now())
-    }, 1000)
-
-    return () => {
-      mounted = false
-      window.clearInterval(clock)
-    }
-  }, [])
-
-  const updateRemainingMs = updateConfig
-    ? Math.max(0, new Date(updateConfig.scheduledAt).getTime() - clockNow)
-    : null
-
-  const updateCountdown = updateRemainingMs === null
-    ? null
-    : [
-        Math.floor(updateRemainingMs / 3600000),
-        Math.floor((updateRemainingMs % 3600000) / 60000),
-        Math.floor((updateRemainingMs % 60000) / 1000)
-      ].map(value => String(value).padStart(2, '0')).join(':')
-
-  const loadPublic = useCallback(async () => {
-    try {
-      const data = await request('/leaderboard', {}, '')
-      setLeaderboard(data.players || [])
-    } catch (error) { setNotice(`Leaderboard: ${error.message}`) }
-  }, [])
-
-  const loadAccount = useCallback(async (activeToken) => {
-    if (!activeToken) { setUser(null); setHistory([]); return }
-    try {
-      const [me, games] = await Promise.all([
-        request('/me', {}, activeToken),
-        request('/history', {}, activeToken),
-      ])
-      setUser(me.user)
-      setHistory(games.matches || [])
-    } catch (error) {
-      setUser(null); setHistory([])
-      try { localStorage.removeItem('chessmate_token'); localStorage.removeItem('cm_token') } catch {}
-      setToken('')
-      setNotice(error.message || 'Please log in again.')
-    }
-  }, [])
-
-  useEffect(() => { loadPublic() }, [loadPublic])
-  useEffect(() => { loadAccount(token) }, [token, loadAccount])
-
-  // Keep authentication synchronized with the embedded legacy game client.
-  useEffect(() => {
-    const syncToken = (event) => {
-      if (event.key !== 'cm_token' && event.key !== 'chessmate_token') return
-      let next = ''
-      try { next = localStorage.getItem('chessmate_token') || localStorage.getItem('cm_token') || '' } catch {}
-      setToken(next)
-    }
-    window.addEventListener('storage', syncToken)
-    return () => window.removeEventListener('storage', syncToken)
-  }, [])
-
-  const authenticate = async (event) => {
-    event.preventDefault()
-    setBusy(true); setNotice('')
-    try {
-      const data = await request(`/${authMode === 'login' ? 'login' : 'register'}`, {
-        method: 'POST', body: JSON.stringify({ username: username.trim(), password }),
-      }, '')
-      try { localStorage.setItem('chessmate_token', data.token); localStorage.setItem('cm_token', data.token) } catch {}
-      setToken(data.token); setUser(data.user); setAuthOpen(false)
-      setPassword(''); setNotice(`Welcome, ${data.user.username}.`)
-    } catch (error) { setNotice(error.message) }
-    finally { setBusy(false) }
-  }
-
-  const logout = () => {
-    try { localStorage.removeItem('chessmate_token'); localStorage.removeItem('cm_token') } catch {}
-    setToken(''); setUser(null); setHistory([]); setNotice('You have logged out.')
-  }
-
-  const refresh = async () => {
-    setLoadingData(true)
-    await loadPublic()
-    await loadAccount(token)
-    setLoadingData(false)
-    setNotice('ChessMate data refreshed.')
-  }
-
-  const choose = (name) => {
-    setActive(name); setMenuOpen(false)
-    if (name === 'Leaderboard') document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' })
-    else if (name === 'Game History') document.getElementById('history')?.scrollIntoView({ behavior: 'smooth' })
-    else if (name === 'Game Client') setLegacyMode('')
-  }
-
-  const openLegacy = (mode = '') => {
-    setLegacyMode(mode || '')
-    setActive('Game Client')
-    setMenuOpen(false)
-  }
-
-  return (
-    <div className="app-shell">
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><Crown size={23} /></div>
-          <span>Chess<b>Mate</b><small>PREMIUM CHESS</small></span>
-          <button className="mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></button>
-        </div>
-        <div className="side-label">WORKSPACE</div>
-        <nav>
-          {navigation.map(item => (
-            <button key={item.label} className={`nav-item ${active === item.label ? 'active' : ''}`} onClick={() => choose(item.label)}>
-              <item.icon size={19} /><span>{item.label}</span>
-              {active === item.label && <span className="nav-indicator" />}
-            </button>
-          ))}
-        </nav>
-        <button className={`nav-item ${active === 'Game Client' ? 'active' : ''}`} onClick={() => openLegacy('')}><Swords size={19}/><span>Play Chess</span></button>
-        {user?.isAdmin && <button className="nav-item" onClick={() => openLegacy('admin')}><Shield size={19}/><span>Admin Dashboard</span></button>}
-        <div className="side-label tools-label">YOUR TOOLS</div>
-        <button className="nav-item" onClick={() => openLegacy('analysis')}><Sparkles size={19}/><span>AI Coach & Analysis</span></button>
-        <button className="nav-item" onClick={() => openLegacy()}><Settings size={19}/><span>Game Settings</span></button>
-        <div className="sidebar-bottom">
-          <div className="upgrade-card">
-            <div className="upgrade-icon"><Zap size={19}/></div>
-            <b>Play beyond limits</b>
-            <p>Explore your next level of chess.</p>
-            <span>CHESSMATE PREMIUM <ArrowUpRight size={13}/></span>
-          </div>
-          <div className="profile-mini">
-            <div className="avatar">{user?.username?.[0]?.toUpperCase() || 'G'}</div>
-            <div className="profile-text"><b>{user?.username || 'Guest Player'}</b><span>{user ? `${user.rating} ELO` : 'Not signed in'}</span></div>
-            {user ? <button className="mini-action" onClick={logout} title="Log out"><LogOut size={17}/></button> : <button className="mini-action" onClick={() => setAuthOpen(true)} title="Log in"><LogIn size={17}/></button>}
-          </div>
-        </div>
-      </aside>
-      {menuOpen && <div className="overlay" onClick={() => setMenuOpen(false)} />}
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="top-left">
-            <button className="menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu /></button>
-            <div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{active}</b></div>
-          </div>
-          <div className="top-actions">
-            <div className="online-status"><span/> API CONNECTED</div>
-            <button className="icon-button" aria-label="Refresh data" onClick={refresh}><RefreshCw size={18}/></button>
-            <button className="icon-button" aria-label="Notifications" onClick={() => setNotice('No new notifications.')}><Bell size={19}/></button>
-            {user ? <button className="top-avatar" onClick={logout} title="Log out">{user.username[0].toUpperCase()}</button> : <button className="auth-top-button" onClick={() => setAuthOpen(true)}>Log in</button>}
-          </div>
-        </header>
-
-        <div className="dashboard">
-          {active === 'Game Client' ? (
-            <section className="legacy-client-panel">
-              <div className="legacy-client-toolbar">
-                <div><strong>ChessMate Game Client</strong><span>Full original game features running inside the React workspace</span></div>
-                <button onClick={() => { setActive('Overview'); setLegacyMode('') }}>← Back to Dashboard</button>
-              </div>
-              <iframe key={legacyMode || 'home'} title="ChessMate game client" src={`${LEGACY_GAME}${legacyMode ? `?mode=${encodeURIComponent(legacyMode)}` : ''}`} className="legacy-client-frame" allow="fullscreen" />
-            </section>
-          ) : active === 'Tournament' ? <TournamentPage user={user} token={token} onNotice={setNotice} /> :
-           active === 'Clan' ? <ClanPage token={token} onNotice={setNotice} /> :
-           active === 'Shop' ? <ShopPage token={token} onNotice={setNotice} /> : (
-             <>
-          {updateCountdown !== null && (
-            <section className="homepage-update-timer" aria-live="polite">
-              <div className="update-banner-main">
-                <div className="update-banner-icon"><Zap size={23} /></div>
-                <div className="update-banner-copy">
-                  <span className="update-timer-label">CHESSMATE • RELEASE WINDOW</span>
-                  <strong>
-                    {updateRemainingMs === 0
-                      ? 'UPDATE WINDOW REACHED'
-                      : 'A NEW CHESSMATE UPDATE IS COMING'}
-                  </strong>
-                  <p className="update-timer-description">
-                    {Array.isArray(updateConfig.description)
-                      ? updateConfig.description.join(' • ')
-                      : updateConfig.description || 'New features and improvements are on the way.'}
-                  </p>
-                </div>
-              </div>
-              <div className="update-banner-clock">
-                <span>{updateRemainingMs === 0 ? 'RELEASE TIME' : 'GOING LIVE IN'}</span>
-                <time>{updateCountdown}</time>
-                <small>{updateConfig.date || 'PHILIPPINES TIME'}</small>
-              </div>
-              <div className="update-banner-track">
-                <span style={{
-                  width: `${Math.min(100, Math.max(0, updateRemainingMs / 180000 * 100))}%`
-                }} />
-              </div>
-            </section>
-          )}
-
-          <section className="welcome-row">
-            <div>
-              <div className="eyebrow"><Sparkles size={14}/> THE NEXT MOVE STARTS HERE</div>
-              <h1>Welcome{user ? `, ${user.username}` : ' to'} <span>ChessMate.</span></h1>
-              <p>Your board. Your strategy. Your next victory.</p>
-            </div>
-            <div className="date-chip"><Clock3 size={15}/> YOUR CHESS JOURNEY</div>
-          </section>
-
-          <section className="premium-dashboard-features">
-            <button className="diamond-shop-banner" onClick={() => setActive('Shop')}>
-              <Gem size={30} />
-              <div>
-                <span>CHESSMATE PREMIUM</span>
-                <h3>Diamond Shop</h3>
-                <p>Explore diamonds, boards and exclusive cosmetics.</p>
-              </div>
-              <strong>OPEN SHOP →</strong>
-            </button>
-
-          </section>
-
-          <section className="hero-panel">
-            <div className="hero-glow"/>
-            <div className="hero-content">
-              <div className="hero-kicker"><Crown size={15}/> CHESS BEYOND LIMITS</div>
-              <h2>Every move<br/>has a <em>purpose.</em></h2>
-              <p>Sharpen your strategy, challenge your limits,<br className="desktop-break"/> and make every game count.</p>
-              <button className="play-button" onClick={() => openLegacy()}>
-                <Swords size={17}/> Open ChessMate <ExternalLink size={15}/>
-              </button>
-            </div>
-            <div className="hero-art" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-chess">♞</div><div className="hero-glass-label"><span/> STRATEGY IN MOTION</div></div>
-            <div className="hero-bottom"><span>01 / PLAY</span><span>THINK. PLAN. WIN.</span></div>
-          </section>
-
-          <section className="section-heading">
-            <div>
-              <div className="eyebrow">YOUR NEXT CHALLENGE</div>
-              <h2>Explore ChessMate</h2>
-            </div>
-            <span className="section-note">7 FEATURES <ArrowUpRight size={14}/></span>
-          </section>
-
-          <section className="premium-game-grid">
-            <button className="premium-game-card" onClick={() => setActive('Tournament')}>
-              <Trophy size={23}/>
-              <span>CHAMPIONSHIP</span>
-              <h3>Tournament</h3>
-              <p>Compete for the clan championship.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => openLegacy('ranked')}>
-              <Crown size={23}/>
-              <span>COMPETITIVE</span>
-              <h3>Ranked</h3>
-              <p>Challenge players worldwide.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => openLegacy('ai')}>
-              <Cpu size={23}/>
-              <span>AI OPPONENT</span>
-              <h3>Player vs Computer</h3>
-              <p>Train against chess engine opponents.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => openLegacy('friends')}>
-              <Users size={23}/>
-              <span>SOCIAL</span>
-              <h3>Play with Friends</h3>
-              <p>Create or join a private room.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => setActive('Clan')}>
-              <Shield size={23}/>
-              <span>COMMUNITY</span>
-              <h3>Clan</h3>
-              <p>Create a team and invite players.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => openLegacy('analysis')}>
-              <ChartNoAxesCombined size={23}/>
-              <span>IMPROVE</span>
-              <h3>Board Analysis</h3>
-              <p>Explore positions and moves.</p>
-            </button>
-
-            <button className="premium-game-card" onClick={() => openLegacy('local')}>
-              <Swords size={23}/>
-              <span>LOCAL PLAY</span>
-              <h3>2 Player</h3>
-              <p>Play chess on the same device.</p>
-            </button>
-          </section>
-
-          <section className="bottom-grid">
-            <div className="stats-panel">
-              <div className="panel-heading"><div><div className="eyebrow">YOUR PERFORMANCE</div><h3>Chess overview</h3></div><ChartNoAxesCombined size={20}/></div>
-              <div className="stats-grid">
-                <div className="stat"><span>RATING</span><b>{user?.rating ?? '—'}</b><small>{user ? `Peak ${user.highestRating}` : 'Log in to view rating'}</small></div>
-                <div className="stat"><span>GAMES PLAYED</span><b>{user ? (user.wins + user.losses + user.draws) : '—'}</b><small>{user ? `${user.wins} wins · ${user.losses} losses` : 'Account data unavailable'}</small></div>
-                <div className="stat"><span>DIAMONDS</span><b>{user?.diamonds ?? '—'}</b><small>{user ? 'Account balance' : 'Log in to view balance'}</small></div>
-              </div>
-            </div>
-            <div className="activity-panel">
-              <div className="panel-heading"><div><div className="eyebrow">ACCOUNT</div><h3>{user ? 'Player account' : 'Get started'}</h3></div><Shield size={20}/></div>
-              {user ? <><div className="account-line"><b>{user.username}</b><span>{user.role || (user.isAdmin ? 'ADMIN' : 'PLAYER')}</span></div><button onClick={logout}><LogOut size={18}/><span>Log out</span><ChevronRight size={16}/></button></> : <><p className="muted account-prompt">Sign in to load your rating, match history, and account information.</p><button onClick={() => { setAuthMode('login'); setAuthOpen(true) }}><LogIn size={18}/><span>Log in</span><ChevronRight size={16}/></button><button onClick={() => { setAuthMode('register'); setAuthOpen(true) }}><UserPlus size={18}/><span>Create account</span><ChevronRight size={16}/></button></>}
-            </div>
-          </section>
-
-          <section className="data-panel" id="leaderboard">
-            <div className="panel-heading"><div><div className="eyebrow">TOP PLAYERS</div><h3>Leaderboard</h3></div><Trophy size={20}/></div>
-            {leaderboard.length ? <div className="data-table">{leaderboard.slice(0,8).map((player, i) => <div className="data-row" key={player.username}><b className="rank-number">{i+1}</b><span>{player.username}</span><strong>{player.rating} ELO</strong><small>{player.wins}W · {player.losses}L · {player.draws}D</small></div>)}</div> : <p className="muted">No leaderboard data available yet.</p>}
-          </section>
-
-          <section className="data-panel" id="history">
-            <div className="panel-heading"><div><div className="eyebrow">YOUR RECENT GAMES</div><h3>Game history</h3></div><History size={20}/></div>
-            {!user ? <p className="muted">Log in to view your match history.</p> : history.length ? <div className="data-table">{history.slice(0,8).map(game => <div className="data-row" key={game.id}><span>{game.white_name || 'White'} vs {game.black_name || 'Black'}</span><strong>{game.result}</strong><small>{game.mode}</small></div>)}</div> : <p className="muted">No completed games yet.</p>}
-          </section>
-
-             </>
-           )}
-
-          {notice && <div className="preview-notice" role="status">{notice}<button onClick={() => setNotice('')}>Dismiss</button></div>}
-          <footer>CHESSMATE <span>•</span> THINK SMARTER. PLAY BETTER.</footer>
-        </div>
-      </main>
-
-      {authOpen && <div className="auth-backdrop" onClick={() => setAuthOpen(false)}>
-        <form className="auth-modal" onSubmit={authenticate} onClick={e => e.stopPropagation()}>
-          <button type="button" className="auth-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={19}/></button>
-          <div className="brand-mark auth-mark"><Crown size={22}/></div>
-          <div className="eyebrow">CHESSMATE ACCOUNT</div>
-          <h2>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-          <p className="muted">{authMode === 'login' ? 'Log in to continue your chess journey.' : 'Choose a username and password to get started.'}</p>
-          <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} minLength={3} maxLength={18} required /></label>
-          <label>Password<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} minLength={authMode === 'login' ? 1 : 8} required /></label>
-          <button className="play-button auth-submit" disabled={busy}>{busy ? 'Please wait…' : authMode === 'login' ? 'Log in' : 'Create account'}</button>
-          <button type="button" className="auth-switch" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>{authMode === 'login' ? 'New to ChessMate? Create an account' : 'Already have an account? Log in'}</button>
-        </form>
-      </div>}
-      {loadingData && <div className="loading-pill"><RefreshCw size={14}/> Syncing account data…</div>}
-    </div>
-  )
+ return <div className="app-shell"><aside className={`sidebar ${menuOpen?'sidebar-open':''}`}><div className="brand"><div className="brand-mark"><Crown size={23}/></div><span>Chess<b>Mate</b><small>PREMIUM CHESS</small></span><button className="mobile-close" onClick={()=>setMenuOpen(false)}><X/></button></div><div className="side-label">WORKSPACE</div><nav>{NAV.map(([label,Icon])=><button key={label} className={`nav-item ${active===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/><span>{label}</span>{active===label&&<i className="nav-indicator"/>}</button>)}</nav><div className="side-label tools-label">QUICK PLAY</div>{MODES.slice(0,3).map(m=><button className="nav-item" key={m.id} onClick={()=>startGame(m.id)}><m.icon size={18}/><span>{m.title}</span></button>)}{user?.isAdmin&&<button className="nav-item" onClick={()=>go('Admin Dashboard')}><Shield size={18}/><span>Admin Dashboard</span></button>}<div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Zap size={19}/></div><b>ChessMate Collection</b><p>Unlock your signature board.</p><button onClick={()=>go('Diamond Shop')}>OPEN DIAMOND SHOP ↗</button></div><div className="profile-mini" data-pfx={(wallet?.board||user?.board)?.startsWith('board_')?(wallet?.board||user?.board).replace('board_',''):undefined}><div className="pf-fx">{Array.from({length:6},(_,i)=><i key={i} style={{'--x':`${12+i*14}%`,'--d':`${i*.37}s`,'--t':`${3.2+i*.22}s`,'--s':'.8'}}/>)}</div><div className="avatar">{user?.username?.[0]?.toUpperCase()||'G'}</div><div className="profile-text"><b>{user?.username||'Guest Player'}</b><span>{user?`${user.rating} ELO`:'Not signed in'}</span></div>{user?<button className="mini-action" onClick={logout}><LogOut size={17}/></button>:<button className="mini-action" onClick={()=>setAuthOpen(true)}><LogIn size={17}/></button>}</div></div></aside>{menuOpen&&<div className="overlay" onClick={()=>setMenuOpen(false)}/>}<main className="main-content"><header className="topbar"><div className="top-left"><button className="menu-toggle" onClick={()=>setMenuOpen(true)}><Menu/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/><b>{screen==='game'?'Game':screen==='lobby'?'Multiplayer Lobby':active}</b></div></div><div className="top-actions"><div className="online-status"><span/> {socketReady?'MULTIPLAYER READY':'API CONNECTED'}</div><button className="icon-button" onClick={refresh} title="Refresh"><RefreshCw size={18}/></button><button className="icon-button" onClick={()=>setNotice('No new notifications.')}><Bell size={19}/></button>{installPrompt&&<button className="auth-top-button" onClick={async()=>{await installPrompt.prompt();setInstallPrompt(null)}}>Install app</button>}{user?<button className="top-avatar" onClick={logout}>{user.username[0].toUpperCase()}</button>:<button className="auth-top-button" onClick={()=>setAuthOpen(true)}>Log in</button>}</div></header>
+ {updateConfig&&updateRemaining!==null&&updateRemaining>0&&<div className="scheduled-update-banner"><div><b>{updateConfig.title||'ChessMate Scheduled Update'}</b><span>{Array.isArray(updateConfig.description)?updateConfig.description.join(' · '):updateConfig.description}</span><small>{updateConfig.date||new Date(updateConfig.scheduledAt).toLocaleString()}</small></div><strong>{String(Math.floor(updateRemaining/60000)).padStart(2,'0')}:{String(Math.floor(updateRemaining/1000)%60).padStart(2,'0')}</strong></div>}
+ {screen==='game'&&<ChessBoard mode={gameMode} user={user} onExit={exitGame} initialTheme={online?.boardTheme||wallet?.board||user?.board||'classic'} online={online}/>}
+ {screen==='lobby'&&<section className="lobby-page"><span className="eyebrow">MULTIPLAYER ARENA</span><h1>{gameMode==='ranked'?'Ranked Matchmaking':'Play with Friends'}</h1><p>Secure server-authoritative games. Log in to create or join a room.</p>{gameMode==='friends'?<div className="lobby-cards"><article><h2>Create private room</h2><p>Generate a room code and share it with your opponent.</p><button className="play-button" onClick={createRoom}>Create room</button>{createdCode&&<div className="room-code">{createdCode}<button onClick={()=>navigator.clipboard?.writeText(createdCode)}>Copy</button></div>}</article><article><h2>Join a room</h2><p>Enter the room code shared by your friend.</p><input value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())} placeholder="ROOM CODE" maxLength={8}/><button className="play-button" onClick={joinRoom}>Join room</button></article></div>:<article className="ranked-card"><Trophy size={36}/><h2>Find a ranked opponent</h2><p>Players are matched within the server's rating range.</p><button className="play-button" onClick={rankedQueue}>Find match</button><button className="subtle-button" onClick={cancelQueue}>Cancel search</button></article>}{queueStatus&&<p className="lobby-status">{queueStatus}</p>}<button className="subtle-button" onClick={()=>setScreen('home')}>← Back to ChessMate</button></section>}
+ {screen==='home'&&active==='Overview'&&<HomeDashboard user={user} leaderboard={leaderboard} wallet={wallet} startGame={startGame} logout={logout} openAuth={mode=>{setAuthMode(mode);setAuthOpen(true)}}/>}
+ {eventActive&&screen==='home'&&active==='Overview'&&<TacoRain/>}
+ {screen==='home'&&active==='Leaderboard'&&<section className="page-panel"><h1>Leaderboard</h1><div className="data-table">{leaderboard.map((p,i)=><div className="data-row" key={p.username}><b className="rank-number">{i+1}</b><span>{p.username}</span><strong>{p.rating} ELO</strong><small>{p.wins}W · {p.losses}L · {p.draws}D</small></div>)}</div></section>}
+ {screen==='home'&&active==='Game History'&&<section className="page-panel"><h1>Match History</h1>{user?history.length?<div className="data-table">{history.map(g=><div className="data-row" key={g.id}><span>{g.white_name||'White'} vs {g.black_name||'Black'}</span><strong>{g.result}</strong><small>{g.mode}</small></div>)}</div>:<p>No completed games yet.</p>:<p>Log in to view your match history.</p>}</section>}
+ {screen==='home'&&active==='Diamond Shop'&&<DiamondShop user={user} onNotice={setNotice} onWallet={setWallet}/>}
+ {screen==='home'&&active==='Clans & Tournament'&&<CommunityPage user={user} onNotice={setNotice}/>}
+ {screen==='home'&&active==='Profile'&&<section className="page-panel profile-page"><h1>Player Profile</h1>{user?<><div className="profile-identity">{user.isAdmin?<AdminRoyalAvatar glyph={user.username?.[0]?.toUpperCase()||'♛'} size={104}/>:<div className="profile-large">{({avatar_knight:'♞',avatar_crown:'♛',avatar_dragon:'🐉',avatar_phoenix:'🔥',avatar_tournament_laurel:'🏅'})[wallet?.avatar||user.avatar]||user.username?.[0]?.toUpperCase()}</div>}<div><h2>{user.username} {user.role&&<small>{user.role}</small>}</h2><p>{profile?.rating??user.rating} ELO · {user.wins} Wins · {user.losses} Losses · {user.draws} Draws</p></div></div><p>Diamonds: 💎 {wallet?.diamonds??user.diamonds??0}</p><p>Equipped board: <b>{(wallet?.board||profile?.board_key||user.board||'classic').replace('board_','').toUpperCase()}</b></p><button className="play-button" onClick={()=>go('Diamond Shop')}>Manage cosmetics</button></>:<button onClick={()=>setAuthOpen(true)}>Log in to view profile</button>}</section>}
+ {screen==='home'&&active==='Admin Dashboard'&&<AdminPage user={user} onNotice={setNotice}/>}
+ {notice&&<div className="preview-notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}<footer>CHESSMATE <span>•</span> THINK SMARTER. PLAY BETTER.</footer></main>
+ {authOpen&&<div className="auth-backdrop" onClick={()=>setAuthOpen(false)}><form className="auth-modal" onSubmit={authenticate} onClick={e=>e.stopPropagation()}><button type="button" className="auth-close" onClick={()=>setAuthOpen(false)}><X size={19}/></button><div className="brand-mark auth-mark"><Crown size={22}/></div><div className="eyebrow">CHESSMATE ACCOUNT</div><h2>{authMode==='login'?'Welcome back':'Create your account'}</h2><p className="muted">{authMode==='login'?'Log in to continue your chess journey.':'Choose a username and password to get started.'}</p><label>Username<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} minLength={3} maxLength={18} required/></label><label>Password<input type="password" autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={authMode==='login'?1:8} required/></label><button className="play-button auth-submit" disabled={busy}>{busy?'Please wait…':authMode==='login'?'Log in':'Create account'}</button><button type="button" className="auth-switch" onClick={()=>setAuthMode(authMode==='login'?'register':'login')}>{authMode==='login'?'New to ChessMate? Create an account':'Already have an account? Log in'}</button></form></div>}{loading&&<div className="loading-pill"><RefreshCw size={14}/> Syncing account data…</div>}</div>
 }

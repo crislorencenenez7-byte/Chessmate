@@ -1,14 +1,19 @@
 {
   "id": "./",
-  "name": "ChessMate 2.0",
+  "name": "ChessMate \u2014 React Edition",
   "short_name": "ChessMate",
-  "description": "Play chess and analyse moves with Stockfish.",
+  "description": "ChessMate native React chess platform.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f1216",
   "theme_color": "#0f1216",
   "icons": [
-    { "src": "./pieces/wK.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "./pieces/wK.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

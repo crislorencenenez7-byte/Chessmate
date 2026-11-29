@@ -1,12 +1,14 @@
 {
-  "name": "chessmate",
-  "version": "2.6.16",
+  "name": "react-vite-chessmate",
+  "version": "3.0.0",
   "private": true,
-  "description": "ChessMate online chess platform",
+  "description": "ChessMate native React 19 + Vite frontend with the original Node/PostgreSQL backend",
   "main": "server-postgres.js",
   "scripts": {
     "start": "node server-postgres.js",
     "dev": "node --watch server-postgres.js",
+    "dev:frontend": "npm --prefix frontend-vite run dev",
+    "build": "npm --prefix frontend-vite run build",
     "schedule-update": "node scripts/schedule-update.mjs"
   },
   "dependencies": {

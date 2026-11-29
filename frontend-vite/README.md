@@ -1,16 +1,47 @@
-# React + Vite
+# ChessMate React/Vite Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This is the active native React 19 + Vite client. It does not embed or redirect to the legacy frontend.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the project root, start the existing backend in one terminal:
 
-## React Compiler
+```bash
+npm install
+npm start
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+In another terminal:
 
-## Expanding the Oxlint configuration
+```bash
+npm install --prefix frontend-vite
+npm run dev --prefix frontend-vite
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Open the Vite URL shown in the terminal. The development server proxies `/api` and `/socket.io` to `http://127.0.0.1:3000`.
+
+The maintenance gate is enabled by default. For local QA only, add `frontend-vite/.env.local`:
+
+```env
+VITE_MAINTENANCE_MODE=false
+```
+
+Do not disable the production maintenance gate until the full acceptance checklist has passed.
+
+## Build
+
+```bash
+npm install --prefix frontend-vite
+npm run build --prefix frontend-vite
+```
+
+Vite writes the production site to the repository root `public/` directory. The Express backend serves that directory, and the GitHub Pages workflow builds it before upload.
+
+## Key modules
+
+- `src/components/board/ChessBoard.jsx` — native React chessboard, game state, Stockfish AI, move review, and checkmate sequence.
+- `src/components/shop/DiamondShop.jsx` — live economy catalog, purchases, equips, top-up intent, and ledger.
+- `src/pages/CommunityAdmin.jsx` — clan/tournament and protected Admin panels.
+- `src/engine/` — Stockfish worker controller and original move classifier.
+- `src/components/effects/` — migrated original theme, PixiJS/Canvas and Admin Royal effects.
+- `public/` — original game pieces, avatars, board artwork, Stockfish worker and WASM.
