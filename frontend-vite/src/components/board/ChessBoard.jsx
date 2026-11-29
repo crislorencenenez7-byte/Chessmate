@@ -8,6 +8,14 @@ import { playAdminFinale } from '../effects/admin-royal-fx.js'
 import './chess-board.css'
 
 const FILES = 'abcdefgh'
+
+function squareCenter(square, orientation) {
+  const file = FILES.indexOf(square[0])
+  const rank = Number(square[1]) - 1
+  const x = orientation === 'w' ? file : 7 - file
+  const y = orientation === 'w' ? 7 - rank : rank
+  return { x: (x + 0.5) * 12.5, y: (y + 0.5) * 12.5 }
+}
 const BOT_PROFILES = [
   { id:'beginner', name:'Beginner', rating:'800', level:0, avatar:'beginner' },
   { id:'club', name:'Club Player', rating:'1600', level:2, avatar:'club' },
@@ -218,13 +226,27 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
     setSelected(''); setTargets([]); setThinking(false); setPromotion(null); setPremoveDraft(null);setAnalysisLines([]);setEvalText('0.0');setEvalPercent(50);setReviewResults([]);setAdminHint(null);finaleRef.current='';setFinaleReady(false)
   }
 
+  const arrowFrom = isAi && user?.isAdmin && adminHint?.from
+    ? squareCenter(adminHint.from, orientation) : null
+  const arrowTo = isAi && user?.isAdmin && adminHint?.to
+    ? squareCenter(adminHint.to, orientation) : null
+
   return <section className={`native-game theme-${fx || 'classic'}`}>
     <header className="game-topline"><button className="subtle-button" onClick={onExit}>← Back</button><div><span className="eyebrow">CHESSMATE ARENA</span><h1>{mode === 'ai' ? 'Play vs Computer' : mode === 'analysis' ? 'Analysis Board' : mode === 'local' ? 'Two Players' : mode==='ranked'?'Ranked Match':'Play with Friends'}</h1></div><button className="subtle-button" onClick={()=>setOrientation(o=>o==='w'?'b':'w')}>⇅ Flip board</button></header>
     <span id="home-sound-toggle" aria-pressed={sound} hidden/>
     <div className="game-layout">
       <div className="board-column">
         <div className="player-strip"><div className="player-avatar">{isAi ? <img src={`${import.meta.env.BASE_URL}avatars/${bot.avatar}.svg`} /> : '♚'}</div><div><b>{isAi ? bot.name : online ? (online.players?.find(p=>p.color===(orientation==='w'?'black':'white'))?.username || (orientation==='w'?'Black Player':'White Player')) : (orientation==='w'?'Black Player':'White Player')}</b><small>{isAi ? `${bot.rating} rating · ${engineState==='ready'?'ENGINE READY':engineState.toUpperCase()}` : 'Opponent seat'}</small></div><span className="turn-pill">{game.turn()==='b'?'BLACK TO MOVE':'WHITE TO MOVE'}</span></div>
-        <div className="board-frame" ref={boardRef}>
+        <div className={`board-stage ${isAnalysis ? 'has-evaluation' : ''}`}>
+          {isAnalysis && <aside className={`eval-rail eval-${theme.replace('board_','')}`} aria-label={`Position evaluation ${evalText}`}>
+            <span className="eval-rail-label">BLACK</span>
+            <div className="eval-rail-track">
+              <span style={{height:`${evalPercent}%`}} />
+            </div>
+            <strong>{evalText}</strong>
+            <span className="eval-rail-label">WHITE</span>
+          </aside>}
+          <div className="board-frame" ref={boardRef}>
           {['obsidian','aurora','forest'].includes(fx)&&<div className={`theme-particles ${fx}`} aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} style={{'--x':`${(i*41+7)%100}%`,'--delay':`${(i%9)*-.6}s`,'--duration':`${5+(i%5)}s`}}>{fx==='obsidian'?(i%3?'✦':'✧'):fx==='aurora'?(i%2?'❄':'✧'):(i%2?'🍃':'✦')}</i>)}</div>}
           <div className="board-coordinates top">{[...(orientation==='w'?FILES:[...FILES].reverse())].map(x=><span key={x}>{x}</span>)}</div>
           <div id="board" className="chess-board" role="grid" aria-label="Chess board">
@@ -232,14 +254,23 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
               const light=(row+col)%2===1
               const isLast=lastMove&&(lastMove.from===square||lastMove.to===square)
               const checked=piece?.type==='k'&&piece.color===game.turn()&&game.isCheck()
-              return <button key={square} data-square={square} role="gridcell" aria-label={`${square}${piece?` ${piece.color==='w'?'White':'Black'} ${piece.type}`:''}`} onClick={()=>chooseSquare(square)} draggable={!!piece} onDragStart={e=>{if(piece){e.dataTransfer.setData('text/plain',square);setSelected(square);setTargets(game.moves({square,verbose:true}).map(m=>m.to))}}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();chooseSquare(square)}} style={theme==='board_sapphire'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-sapphire.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_obsidian'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-obsidian.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_aurora'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-aurora.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_forest'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-forest.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:undefined} className={`square ${light?'light':'dark'} ${selected===square?'selected':''} ${targets.includes(square)?'target':''} ${isLast?'last-move':''} ${checked?'in-check':''}`}>
+              return <button key={square} data-square={square} role="gridcell" aria-label={`${square}${piece?` ${piece.color==='w'?'White':'Black'} ${piece.type}`:''}`} onClick={()=>chooseSquare(square)} draggable={!!piece} onDragStart={e=>{if(piece){e.dataTransfer.setData('text/plain',square);setSelected(square);setTargets(game.moves({square,verbose:true}).map(m=>m.to))}}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();chooseSquare(square)}} style={theme==='board_sapphire'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-sapphire.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_obsidian'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-obsidian.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_aurora'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-aurora.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:theme==='board_forest'?{backgroundImage:`url(${import.meta.env.BASE_URL}themes/board-forest.webp)`,backgroundSize:'800% 800%',backgroundPosition:`${(col/7)*100}% ${(orientation==='w'?(7-row):row)/7*100}%`}:undefined} className={`square ${light?'light':'dark'} ${selected===square?'selected':''} ${targets.includes(square)?'target':''} ${isLast?'last-move':''} ${lastMove?.to===square?'move-impact':''} ${checked?'in-check':''}`}>
                 {piece?.type==='k' && theme==='board_sapphire' && <i className={`king-ring ${piece.color==='w'?'kc-w':'kc-b'} ${result?.reason==='checkmate'?'kc-mated':''}`} aria-hidden="true"/>}{piece && <img draggable="false" className={`chess-piece ${lastMove?.to===square?'last-piece':''}`}  src={`${import.meta.env.BASE_URL}pieces/${piece.color}${piece.type.toUpperCase()}.svg`} alt={`${piece.color==='w'?'White':'Black'} ${piece.type}`} />}
                 {col===0&&<span className="rank-label">{square[1]}</span>}{row===(orientation==='w'?0:7)&&<span className="file-label">{square[0]}</span>}
               </button>
             })}
+            {arrowFrom && arrowTo && <svg className="brilliant-move-arrow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={`Suggested move ${adminHint.from} to ${adminHint.to}`}>
+              <defs>
+                <marker id="brilliant-arrow-head" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+                  <path d="M0 0 L7 3.5 L0 7 Z" />
+                </marker>
+              </defs>
+              <path d={`M ${arrowFrom.x} ${arrowFrom.y} Q ${(arrowFrom.x+arrowTo.x)/2+4} ${(arrowFrom.y+arrowTo.y)/2-5} ${arrowTo.x} ${arrowTo.y}`} />
+            </svg>}
           </div>
           <div className="board-coordinates bottom">{[...(orientation==='w'?FILES:[...FILES].reverse())].map(x=><span key={x}>{x}</span>)}</div>
           {result && (result.reason!=='checkmate'||finaleReady) && <div className={`checkmate-overlay ${fx || 'classic'}`}><div className="finale-sparkles">{Array.from({length:26},(_,i)=><i key={i} style={{'--i':i}}>{['✦','✧','♛','❖','❄'][i%5]}</i>)}</div><div className="finale-content"><span>CHESSMATE ARENA</span><strong>{result.title}</strong><p>{result.detail}</p><button onClick={reset}>Play again</button></div></div>}
+        </div>
         </div>
         <div className="player-strip bottom-player"><div className="player-avatar">{isAi ? '♙' : '♟'}</div><div><b>{isAi ? (user?.username || 'You') : online ? (online.players?.find(p=>p.color===(orientation==='w'?'white':'black'))?.username || (orientation==='w'?'White Player':'Black Player')) : (orientation==='w'?'White Player':'Black Player')}</b><small>{isAi ? 'Your side · White' : 'Player seat'}</small></div><span className="turn-pill">{game.turn()==='w'?'WHITE TO MOVE':'BLACK TO MOVE'}</span></div>
       </div>
@@ -247,7 +278,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
         <div className="game-control-card"><div className="panel-kicker">GAME STATUS</div><h3>{result?.title || (thinking?'Opponent thinking…':game.isCheck()?'King in check': 'Game in progress')}</h3><p>{result?.detail || `${history.length} half-moves played`}</p><div className="game-actions"><button onClick={reset} disabled={!!online}>↻ New game</button>{online&&<button onClick={()=>setPremove(v=>!v)} className={premove?'active':''}>⇢ Premove {premove?'On':'Off'}</button>}<button onClick={()=>setSound(v=>!v)}>{sound?'♫ Sound On':'♪ Sound Off'}</button></div></div>
         {isAi && <div className="game-control-card"><div className="panel-kicker">AI OPPONENT</div><label>Opponent<select value={bot.id} onChange={e=>{const next=BOT_PROFILES.find(b=>b.id===e.target.value)||BOT_PROFILES[4];setBot(next);setLevel(next.level)}}>{BOT_PROFILES.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Difficulty<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{LEVELS.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label></div>}
         <div className="game-control-card"><div className="panel-kicker">BOARD COLLECTION</div><div className="theme-picker">{[...new Set(['classic',initialTheme])].map(t=><button key={t} onClick={()=>setTheme(t)} className={theme===t?'chosen':''} title={t.replace('board_','')}>{t==='classic'?'♟':t==='board_sapphire'?'💠':t==='board_obsidian'?'♛':t==='board_aurora'?'❄':'🍃'}</button>)}</div><p className="fine-print">Classic and your currently equipped board are available in this match.</p></div>
-        {isAnalysis && <div className="game-control-card"><div className="panel-kicker">ENGINE ANALYSIS</div><h3>Evaluation {evalText}</h3><div className="evaluation-track"><span style={{width:`${evalPercent}%`}}/></div>{analysisLines.map((line,i)=><p key={i}>Line {i+1}: {line.move} · {line.mate!==null?`Mate ${line.mate}`:`${(line.cp/100).toFixed(2)} pawns`}</p>)}</div>}
+
         {isAi&&user?.isAdmin&&adminHint&&<div className="game-control-card admin-coach-card"><div className="panel-kicker">ADMIN MOVE COACH</div><h3>{adminHint.result?.key?CLASSES[adminHint.result.key]?.label:'Recommended move'}</h3><p>Move {adminHint.from} → {adminHint.to}. Priority: Brilliant, Great, Best, then strongest available line.</p></div>}
         <div className="game-control-card review-card"><div className="panel-kicker">GAME REVIEW</div><label className="review-toggle"><span>AI Coach voice feedback</span><input type="checkbox" checked={coachVoice} onChange={e=>setCoachVoice(e.target.checked)}/></label><button onClick={runGameReview} disabled={reviewBusy||!history.length}>{reviewBusy?'Reviewing moves…':'Analyze game'}</button>{reviewResults.length>0&&<ol>{reviewResults.map(r=><li key={r.ply}><span>{r.ply}.</span> {r.san}<b className={`move-${r.key}`}>{r.glyph} {r.label}</b></li>)}</ol>}</div>
         <div className="game-control-card notation-card"><div className="panel-kicker">MOVE NOTATION</div>{history.length?<ol>{history.slice(-24).map((m,i)=><li key={`${m.from}-${m.to}-${i}`}><span>{m.color==='w'?`${Math.ceil((history.length-i)/2)}.`:''}</span>{m.san}</li>)}</ol>:<p className="fine-print">Your moves will appear here.</p>}</div>

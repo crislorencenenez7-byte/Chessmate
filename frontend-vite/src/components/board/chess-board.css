@@ -4,3 +4,201 @@
 .evaluation-track{height:9px;margin:10px 0 12px;border-radius:99px;background:#080d12;border:1px solid #ffffff1c;overflow:hidden}.evaluation-track span{display:block;height:100%;background:linear-gradient(90deg,#f1eee4,#b8d2e2);transition:width .35s ease}
 .theme-particles{position:absolute;inset:19px;z-index:4;overflow:hidden;pointer-events:none;border-radius:5px;opacity:.48}.theme-particles i{position:absolute;left:var(--x);top:-28px;font-style:normal;font-size:clamp(10px,2vw,18px);text-shadow:0 0 10px currentColor;animation:theme-drift var(--duration) linear var(--delay) infinite}.theme-particles.obsidian i{color:#ffd77c;top:auto;bottom:-28px;animation-name:theme-ember}.theme-particles.aurora i{color:#d9f7ff}.theme-particles.forest i{color:#d5f59a;font-size:clamp(11px,2.2vw,20px)}@keyframes theme-drift{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}15%{opacity:.8}100%{transform:translate3d(28px,calc(100% + 60px),0) rotate(300deg);opacity:0}}@keyframes theme-ember{0%{transform:translate3d(0,0,0) scale(.6);opacity:0}20%{opacity:.9}100%{transform:translate3d(-18px,-110vh,0) scale(1.2);opacity:0}}@media(prefers-reduced-motion:reduce){.theme-particles i{animation:none!important}}
 .theme-admin .board-frame{background:linear-gradient(145deg,#fff0b3,#b17b25 17%,#171109 18%,#050403);box-shadow:0 25px 70px #000b,0 0 28px #d5a13b22,inset 0 1px 0 #fff7}.theme-admin .square.light{background:#e8d8ae}.theme-admin .square.dark{background:#80653c}.theme-admin .finale-content strong{color:#ffe5a1;text-shadow:0 0 34px #dca83c}
+
+/* ChessMate: equal 8x8 board geometry */
+.chess-board {
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(8, minmax(0, 1fr)) !important;
+  grid-auto-rows: unset !important;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.chess-board > .square {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  aspect-ratio: auto;
+}
+
+/* Evaluation rail beside the board */
+.board-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
+}
+
+.board-stage.has-evaluation {
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+
+.board-stage .board-frame {
+  min-width: 0;
+}
+
+.eval-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 4px;
+  border: 1px solid #ffffff25;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #202832, #111820);
+  box-shadow: inset 0 0 18px #0005;
+  overflow: hidden;
+}
+
+.eval-rail-label {
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  opacity: .8;
+}
+
+.eval-rail strong {
+  font-size: 10px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-variant-numeric: tabular-nums;
+  color: #f4f6f8;
+}
+
+.eval-rail-track {
+  position: relative;
+  flex: 1;
+  width: 13px;
+  min-height: 120px;
+  max-height: 420px;
+  border: 1px solid #ffffff35;
+  border-radius: 99px;
+  background: #171d25;
+  overflow: hidden;
+}
+
+.eval-rail-track > span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(180deg, #c9e3f4, #fff);
+  border-radius: 99px;
+  transition: height .35s ease;
+  box-shadow: 0 0 10px #fff8;
+}
+
+.eval-sapphire {
+  border-color: #70bfff99;
+  background: linear-gradient(180deg, #183b5e, #101c2d);
+  color: #bfe6ff;
+}
+.eval-obsidian {
+  border-color: #d6a34d99;
+  background: linear-gradient(180deg, #49351d, #17130e);
+  color: #f3d49a;
+}
+.eval-aurora {
+  border-color: #9bdcff99;
+  background: linear-gradient(180deg, #293c62, #171b35);
+  color: #d9f5ff;
+}
+.eval-forest {
+  border-color: #a7d47799;
+  background: linear-gradient(180deg, #29452c, #111d16);
+  color: #d8f2b5;
+}
+.eval-classic {
+  border-color: #c9b17b99;
+  background: linear-gradient(180deg, #4a4436, #1b1b18);
+  color: #f0dfb6;
+}
+.eval-admin_royal {
+  border-color: #e4c16e;
+  background: linear-gradient(180deg, #49351d, #17130e);
+  color: #ffe4a3;
+}
+
+/* Brilliant move direction arrow */
+.brilliant-move-arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.brilliant-move-arrow > path {
+  fill: none;
+  stroke: #45f0bd;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  marker-end: url(#brilliant-arrow-head);
+  filter: drop-shadow(0 0 3px #062c27) drop-shadow(0 0 7px #37f5c2aa);
+}
+
+.brilliant-move-arrow marker path {
+  fill: #45f0bd;
+  stroke: #d5fff3;
+  stroke-width: .5;
+}
+
+/* Only the destination square animates; grid size never changes */
+.chess-board > .square.move-impact {
+  z-index: 4;
+  transform-origin: center;
+  animation: chess-square-impact .34s cubic-bezier(.2,.85,.25,1.2);
+}
+
+@keyframes chess-square-impact {
+  0% { transform: scale(1); }
+  28% { transform: scale(.88); }
+  62% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@media(max-width:560px) {
+  .board-stage.has-evaluation {
+    grid-template-columns: 27px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .eval-rail {
+    padding: 7px 2px;
+    gap: 6px;
+    border-radius: 9px;
+  }
+  .eval-rail-track {
+    width: 9px;
+    min-height: 90px;
+  }
+  .eval-rail-label {
+    font-size: 6px;
+  }
+  .eval-rail strong {
+    font-size: 9px;
+  }
+  .brilliant-move-arrow > path {
+    stroke-width: 3.2;
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .chess-board > .square.move-impact {
+    animation: none;
+  }
+}
