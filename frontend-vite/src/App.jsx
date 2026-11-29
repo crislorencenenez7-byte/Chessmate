@@ -29,7 +29,7 @@ const navigation = [
   { label: 'Shop', icon: Gem },
 ]
 const readToken = () => {
-  try { return localStorage.getItem('chessmate_token') || '' } catch { return '' }
+  try { return localStorage.getItem('chessmate_token') || localStorage.getItem('cm_token') || '' } catch { return '' }
 }
 async function request(path, options = {}, token = readToken()) {
   const response = await fetch(`${API}/api${path}`, {
@@ -59,6 +59,7 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState([])
   const [history, setHistory] = useState([])
   const [loadingData, setLoadingData] = useState(false)
+  const [legacyMode, setLegacyMode] = useState('')
 
   const [updateConfig, setUpdateConfig] = useState(null)
   const [clockNow, setClockNow] = useState(Date.now())
@@ -121,7 +122,7 @@ export default function App() {
       setHistory(games.matches || [])
     } catch (error) {
       setUser(null); setHistory([])
-      try { localStorage.removeItem('chessmate_token') } catch {}
+      try { localStorage.removeItem('chessmate_token'); localStorage.removeItem('cm_token') } catch {}
       setToken('')
       setNotice(error.message || 'Please log in again.')
     }
@@ -130,6 +131,18 @@ export default function App() {
   useEffect(() => { loadPublic() }, [loadPublic])
   useEffect(() => { loadAccount(token) }, [token, loadAccount])
 
+  // Keep authentication synchronized with the embedded legacy game client.
+  useEffect(() => {
+    const syncToken = (event) => {
+      if (event.key !== 'cm_token' && event.key !== 'chessmate_token') return
+      let next = ''
+      try { next = localStorage.getItem('chessmate_token') || localStorage.getItem('cm_token') || '' } catch {}
+      setToken(next)
+    }
+    window.addEventListener('storage', syncToken)
+    return () => window.removeEventListener('storage', syncToken)
+  }, [])
+
   const authenticate = async (event) => {
     event.preventDefault()
     setBusy(true); setNotice('')
@@ -137,7 +150,7 @@ export default function App() {
       const data = await request(`/${authMode === 'login' ? 'login' : 'register'}`, {
         method: 'POST', body: JSON.stringify({ username: username.trim(), password }),
       }, '')
-      try { localStorage.setItem('chessmate_token', data.token) } catch {}
+      try { localStorage.setItem('chessmate_token', data.token); localStorage.setItem('cm_token', data.token) } catch {}
       setToken(data.token); setUser(data.user); setAuthOpen(false)
       setPassword(''); setNotice(`Welcome, ${data.user.username}.`)
     } catch (error) { setNotice(error.message) }
@@ -145,7 +158,7 @@ export default function App() {
   }
 
   const logout = () => {
-    try { localStorage.removeItem('chessmate_token') } catch {}
+    try { localStorage.removeItem('chessmate_token'); localStorage.removeItem('cm_token') } catch {}
     setToken(''); setUser(null); setHistory([]); setNotice('You have logged out.')
   }
 
@@ -161,13 +174,13 @@ export default function App() {
     setActive(name); setMenuOpen(false)
     if (name === 'Leaderboard') document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' })
     else if (name === 'Game History') document.getElementById('history')?.scrollIntoView({ behavior: 'smooth' })
-    else if (!['Overview', 'Tournament'].includes(name)) setNotice(`${name} gameplay is available in the original ChessMate game client below.`)
+    else if (name === 'Game Client') setLegacyMode('')
   }
 
-  const openLegacy = (mode) => {
-    const url = new URL(LEGACY_GAME)
-    if (mode) url.searchParams.set('mode', mode)
-    window.open(url.toString(), '_blank', 'noopener,noreferrer')
+  const openLegacy = (mode = '') => {
+    setLegacyMode(mode || '')
+    setActive('Game Client')
+    setMenuOpen(false)
   }
 
   return (
@@ -187,6 +200,8 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <button className={`nav-item ${active === 'Game Client' ? 'active' : ''}`} onClick={() => openLegacy('')}><Swords size={19}/><span>Play Chess</span></button>
+        {user?.isAdmin && <button className="nav-item" onClick={() => openLegacy('admin')}><Shield size={19}/><span>Admin Dashboard</span></button>}
         <div className="side-label tools-label">YOUR TOOLS</div>
         <button className="nav-item" onClick={() => openLegacy('analysis')}><Sparkles size={19}/><span>AI Coach & Analysis</span></button>
         <button className="nav-item" onClick={() => openLegacy()}><Settings size={19}/><span>Game Settings</span></button>
@@ -221,7 +236,15 @@ export default function App() {
         </header>
 
         <div className="dashboard">
-          {active === 'Tournament' ? <TournamentPage user={user} token={token} onNotice={setNotice} /> :
+          {active === 'Game Client' ? (
+            <section className="legacy-client-panel">
+              <div className="legacy-client-toolbar">
+                <div><strong>ChessMate Game Client</strong><span>Full original game features running inside the React workspace</span></div>
+                <button onClick={() => { setActive('Overview'); setLegacyMode('') }}>← Back to Dashboard</button>
+              </div>
+              <iframe key={legacyMode || 'home'} title="ChessMate game client" src={`${LEGACY_GAME}${legacyMode ? `?mode=${encodeURIComponent(legacyMode)}` : ''}`} className="legacy-client-frame" allow="fullscreen" />
+            </section>
+          ) : active === 'Tournament' ? <TournamentPage user={user} token={token} onNotice={setNotice} /> :
            active === 'Clan' ? <ClanPage token={token} onNotice={setNotice} /> :
            active === 'Shop' ? <ShopPage token={token} onNotice={setNotice} /> : (
              <>

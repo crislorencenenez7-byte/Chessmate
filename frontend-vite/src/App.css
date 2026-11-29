@@ -590,3 +590,14 @@ footer span{color:var(--accent);padding:0 6px}
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   grid-auto-flow: row !important;
 }
+
+
+/* React workspace compatibility bridge for the complete legacy game client. */
+.legacy-client-panel { display: flex; flex-direction: column; gap: 12px; min-height: calc(100vh - 120px); }
+.legacy-client-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 16px; background: var(--panel, rgba(255,255,255,.04)); }
+.legacy-client-toolbar div { display: grid; gap: 4px; }
+.legacy-client-toolbar strong { font-size: 14px; }
+.legacy-client-toolbar span { color: var(--muted, #9aa3ad); font-size: 12px; }
+.legacy-client-toolbar button { flex: 0 0 auto; border: 1px solid var(--line, rgba(255,255,255,.14)); border-radius: 10px; padding: 9px 12px; background: rgba(255,255,255,.06); color: inherit; font: inherit; cursor: pointer; }
+.legacy-client-frame { display: block; width: 100%; height: min(900px, calc(100vh - 205px)); min-height: 680px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 18px; background: #0f1216; }
+@media (max-width: 640px) { .legacy-client-toolbar { align-items: flex-start; flex-direction: column; } .legacy-client-frame { height: calc(100dvh - 230px); min-height: 620px; border-radius: 12px; } }

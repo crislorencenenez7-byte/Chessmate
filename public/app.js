@@ -2317,6 +2317,17 @@ socket.on("notice", t => {
 
 /* ------------------------------------------------------------------ boot */
 setupUI();
-refreshMe();
+refreshMe().then(() => {
+  const requestedMode = new URLSearchParams(window.location.search).get("mode");
+  if (requestedMode === "admin") {
+    if (user?.isAdmin) $("admin-open")?.click();
+    else toast("Admin access required.");
+    return;
+  }
+  const allowedModes = ["ranked", "friends", "ai", "local", "analysis", "leaderboard", "history", "clan", "tournament"];
+  if (allowedModes.includes(requestedMode)) {
+    document.querySelector(`[data-mode="${requestedMode}"]`)?.click();
+  }
+});
 loadPublicSettings();
 loadTacoEvent();
