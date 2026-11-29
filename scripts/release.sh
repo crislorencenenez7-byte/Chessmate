@@ -11,7 +11,7 @@ REMOTE="$(git remote get-url origin 2>/dev/null || true)"
 [ -n "$REMOTE" ] || { echo "Git remote 'origin' is missing."; exit 1; }
 [ -n "$BRANCH" ] || { echo "Could not detect the current branch."; exit 1; }
 
-VERSION="$(node -e "const p=require('./package.json');const a=p.version.split('.').map(Number);a[2]=(a[2]||0)+1;process.stdout.write(a.join('.'))")"
+VERSION="${CHESSMATE_RELEASE_VERSION:-4.1.0}"
 export CHESSMATE_RELEASE_VERSION="$VERSION"
 
 node --input-type=module <<'NODE'

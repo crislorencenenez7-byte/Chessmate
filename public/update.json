@@ -1,7 +1,7 @@
 {
   "enabled": false,
-  "version": "4.0.1",
-  "title": "ChessMate 4.0.1 — Full System Upgrade",
+  "version": "4.1.0",
+  "title": "ChessMate 4.1.0 — Full System Upgrade",
   "description": [
     "ChessMate frontend and backend release",
     "Admin Dashboard and scheduled event improvements",
