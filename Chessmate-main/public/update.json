@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "version": "4.1.0",
+  "title": "ChessMate 4.1.0 — System Upgrade",
+  "description": [
+    "Separate Rapid, Blitz and Bullet ratings",
+    "Persistent rating history and player preferences",
+    "Friends request and feedback APIs",
+    "Server-verified live match identity panels",
+    "Server-timestamped six-hour update countdown"
+  ]
+}

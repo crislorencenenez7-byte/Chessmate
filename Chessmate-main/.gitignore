@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*.local
+data/*.db
+data/*.db-*
+*.log
+*.bak
+*.backup
+*.before-*
+.DS_Store
+frontend-vite/.env*
