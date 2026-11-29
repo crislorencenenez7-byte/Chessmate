@@ -419,62 +419,169 @@ footer span{color:var(--accent);padding:0 6px}
 }
 
 
-/* Homepage scheduled update countdown */
+/* ChessMate premium homepage release banner */
 .homepage-update-timer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin: 0 0 22px;
-  padding: 18px 24px;
-  border: 1px solid rgba(245, 190, 85, .35);
-  border-radius: 18px;
-  background: linear-gradient(110deg, rgba(91, 62, 25, .34), rgba(24, 30, 47, .92));
-  box-shadow: 0 12px 35px rgba(0, 0, 0, .18);
+  gap: 24px;
+  overflow: hidden;
+  margin: 0 0 25px;
+  padding: 23px 26px 27px;
+  border: 1px solid rgba(130, 157, 255, .28);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 8% 50%, rgba(82, 113, 255, .19), transparent 48%),
+    linear-gradient(112deg, #151d35 0%, #111827 52%, #1c1936 100%);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .23), inset 0 1px rgba(255,255,255,.06);
 }
 
-.homepage-update-timer > div {
+.update-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  min-width: 0;
+}
+
+.update-banner-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(151, 171, 255, .32);
+  border-radius: 16px;
+  color: #b9c8ff;
+  background: linear-gradient(145deg, rgba(104, 132, 255, .25), rgba(139, 92, 246, .13));
+  box-shadow: 0 0 25px rgba(104, 132, 255, .13);
+}
+
+.update-banner-copy {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .update-timer-label {
-  color: #e8bd70;
-  font-size: 10px;
-  font-weight: 800;
+  color: #aebeff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.update-banner-copy strong {
+  color: #f4f6ff;
+  font-size: 14px;
+  letter-spacing: .65px;
+}
+
+.update-timer-description {
+  margin: 0;
+  color: #aab5cc;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.update-banner-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.update-banner-clock span {
+  color: #aab8e9;
+  font-size: 9px;
+  font-weight: 900;
   letter-spacing: 1.8px;
 }
 
-.homepage-update-timer strong {
-  color: var(--text, #fff);
-  font-size: 14px;
-  letter-spacing: .7px;
-}
-
-.homepage-update-timer time {
-  color: #f4c875;
+.update-banner-clock time {
+  color: #d4dcff;
   font-size: clamp(25px, 4vw, 36px);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   letter-spacing: 2px;
+  text-shadow: 0 0 22px rgba(135, 155, 255, .28);
 }
 
-@media (max-width: 520px) {
+.update-banner-clock small {
+  color: #8290ac;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.update-banner-track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(255,255,255,.07);
+}
+
+.update-banner-track span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #718cff, #b58cff);
+  box-shadow: 0 0 12px rgba(137, 151, 255, .7);
+  transition: width 1s linear;
+}
+
+@media (max-width: 600px) {
   .homepage-update-timer {
-    padding: 15px 17px;
+    gap: 12px;
+    padding: 17px 15px 21px;
+    border-radius: 16px;
   }
-  .homepage-update-timer strong {
-    font-size: 12px;
-  }
-}
 
-.update-timer-description {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: #aebbd0;
-  font-size: 12px;
-  line-height: 1.6;
+  .update-banner-main {
+    gap: 11px;
+  }
+
+  .update-banner-icon {
+    flex-basis: 39px;
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+  }
+
+  .update-banner-icon svg {
+    width: 19px;
+  }
+
+  .update-timer-label {
+    font-size: 7px;
+    letter-spacing: 1.2px;
+  }
+
+  .update-banner-copy strong {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .update-timer-description {
+    font-size: 9px;
+  }
+
+  .update-banner-clock span {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+
+  .update-banner-clock time {
+    font-size: 21px;
+    letter-spacing: 1px;
+  }
+
+  .update-banner-clock small {
+    font-size: 7px;
+  }
 }
 
 /* FINAL OVERRIDE: Always show exactly 3 dashboard columns */

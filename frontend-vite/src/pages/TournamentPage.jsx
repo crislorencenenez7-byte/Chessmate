@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react'
 import { Trophy, Users, Swords, RefreshCw } from 'lucide-react'
 import './FeaturePages.css'
 
+const API = window.CHESSMATE_API_URL || ''
+
 export default function TournamentPage({ user, token, onNotice }) {
   const [data, setData] = useState({ entries: [], matches: [], registeredCount: 0, required: 6, champion: null })
   const [busy, setBusy] = useState(false)
   async function load() {
-    try { const r = await fetch('/api/tournament/entries'); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not load tournament'); setData(d) }
+    try { const r = await fetch(`${API}/api/tournament/entries`); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not load tournament'); setData(d) }
     catch (e) { onNotice(e.message) }
   }
   useEffect(() => { load() }, [])
   async function act(path, body) {
     if (!token) return onNotice('Please log in first.')
     setBusy(true)
-    try { const r = await fetch(`/api${path}`, { method:'POST', headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`}, body:JSON.stringify(body) }); const d=await r.json(); if(!r.ok) throw new Error(d.error || 'Request failed'); onNotice('Tournament updated.'); await load() }
+    try { const r = await fetch(`${API}/api${path}`, { method:'POST', headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`}, body:JSON.stringify(body) }); const d=await r.json(); if(!r.ok) throw new Error(d.error || 'Request failed'); onNotice('Tournament updated.'); await load() }
     catch(e) { onNotice(e.message) } finally { setBusy(false) }
   }
   return <div className="feature-page">

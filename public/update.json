@@ -1,15 +1,13 @@
 {
   "enabled": true,
-  "scheduledAt": "2026-11-28T17:47:08.671Z",
-  "date": "Nov 29, 2026, 1:47 AM (Philippines time)",
-  "title": "ChessMate v2.6.14 Scheduled Update",
+  "scheduledAt": "2026-11-29T02:38:30.295Z",
+  "date": "Nov 29, 2026, 10:38 AM (Philippines time)",
+  "title": "ChessMate v2.6.15 Scheduled Update",
   "description": [
-    "New Dashboard Design",
-    "Diamond Shop Banner",
-    "Tournament and Clan Features",
-    "Seven Game Modes",
-    "Improved ChessMate Experience"
+    "Premium 3-Minute Update Banner",
+    "Dashboard Improvements",
+    "Tournament Clan and Shop API Fixes"
   ],
-  "version": "2.6.14",
+  "version": "2.6.15",
   "countdownMinutes": 3
 }

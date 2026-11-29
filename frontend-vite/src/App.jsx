@@ -59,106 +59,49 @@ export default function App() {
   const [leaderboard, setLeaderboard] = useState([])
   const [history, setHistory] = useState([])
   const [loadingData, setLoadingData] = useState(false)
+
   const [updateConfig, setUpdateConfig] = useState(null)
   const [clockNow, setClockNow] = useState(Date.now())
 
   useEffect(() => {
     let mounted = true
-    const loadUpdate = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.BASE_URL}update.json`, { cache: 'no-store' })
-        if (!response.ok) throw new Error('Update schedule unavailable')
-        const config = await response.json()
-        if (mounted) setUpdateConfig(config)
-      } catch {
-        if (mounted) setUpdateConfig(null)
-      }
-    }
 
-    loadUpdate()
-    const clock = setInterval(() => setClockNow(Date.now()), 1000)
-    const refreshConfig = setInterval(loadUpdate, 30000)
+    fetch(`${import.meta.env.BASE_URL}update.json`, { cache: 'no-store' })
+      .then(response => {
+        if (!response.ok) throw new Error('Update config unavailable')
+        return response.json()
+      })
+      .then(config => {
+        if (mounted && config.enabled && config.scheduledAt) {
+          const scheduled = new Date(config.scheduledAt).getTime()
+          if (Number.isFinite(scheduled)) setUpdateConfig(config)
+        }
+      })
+      .catch(() => {
+        if (mounted) setUpdateConfig(null)
+      })
+
+    const clock = window.setInterval(() => {
+      setClockNow(Date.now())
+    }, 1000)
 
     return () => {
       mounted = false
-      clearInterval(clock)
-      clearInterval(refreshConfig)
+      window.clearInterval(clock)
     }
   }, [])
 
-  const updateRemainingMs = updateConfig?.enabled && updateConfig?.scheduledAt
+  const updateRemainingMs = updateConfig
     ? Math.max(0, new Date(updateConfig.scheduledAt).getTime() - clockNow)
     : null
 
-  const updateCountdown = updateRemainingMs === null ? null : [
-    Math.floor(updateRemainingMs / 3600000),
-    Math.floor((updateRemainingMs % 3600000) / 60000),
-    Math.floor((updateRemainingMs % 60000) / 1000),
-  ].map(value => String(value).padStart(2, '0')).join(':')
-
-
-
-  // AUTO UPDATE: verify published version after the countdown expires.
-  useEffect(() => {
-    if (updateRemainingMs !== 0 || !updateConfig?.version) return
-
-    let stopped = false
-    let checking = false
-
-    const checkPublishedUpdate = async () => {
-      if (stopped || checking) return
-      checking = true
-      try {
-        const response = await fetch(`${import.meta.env.BASE_URL}update.json?check=${Date.now()}`, {
-          cache: 'no-store'
-        })
-        if (!response.ok) return
-        const config = await response.json()
-        if (!config.enabled || !config.scheduledAt ||
-            new Date(config.scheduledAt).getTime() > Date.now()) return
-
-        const publishedResponse = await fetch(`${import.meta.env.BASE_URL}version.json?check=${Date.now()}`, {
-          cache: 'no-store'
-        })
-        if (!publishedResponse.ok) return
-        const published = await publishedResponse.json()
-        if (String(published.version) !== String(config.version)) return
-
-        const current = __CHESSMATE_VERSION__.split('.').map(Number)
-        const target = String(published.version || '').split('.').map(Number)
-        const newer = [0, 1, 2].some((_, i) => {
-          for (let j = 0; j < i; j++) {
-            if ((target[j] || 0) !== (current[j] || 0)) return false
-          }
-          return (target[i] || 0) > (current[i] || 0)
-        })
-
-        if (!newer) return
-
-        try {
-          const registration = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
-          if (registration) await registration.update()
-        } catch {}
-
-        if (!stopped) {
-          window.location.replace(
-            `${window.location.pathname}?update=${encodeURIComponent(config.version)}`
-          )
-        }
-      } catch {
-        // Keep checking if the deployment is not available yet.
-      } finally {
-        checking = false
-      }
-    }
-
-    checkPublishedUpdate()
-    const poll = setInterval(checkPublishedUpdate, 15000)
-    return () => {
-      stopped = true
-      clearInterval(poll)
-    }
-  }, [updateRemainingMs, updateConfig])
+  const updateCountdown = updateRemainingMs === null
+    ? null
+    : [
+        Math.floor(updateRemainingMs / 3600000),
+        Math.floor((updateRemainingMs % 3600000) / 60000),
+        Math.floor((updateRemainingMs % 60000) / 1000)
+      ].map(value => String(value).padStart(2, '0')).join(':')
 
   const loadPublic = useCallback(async () => {
     try {
@@ -283,19 +226,33 @@ export default function App() {
            active === 'Shop' ? <ShopPage token={token} onNotice={setNotice} /> : (
              <>
           {updateCountdown !== null && (
-            <section className="homepage-update-timer">
-              <div>
-                <span className="update-timer-label">CHESSMATE SCHEDULED UPDATE</span>
-                <strong>{updateRemainingMs === 0 ? 'CHECKING FOR UPDATE' : 'NEXT UPDATE IN'}</strong>
+            <section className="homepage-update-timer" aria-live="polite">
+              <div className="update-banner-main">
+                <div className="update-banner-icon"><Zap size={23} /></div>
+                <div className="update-banner-copy">
+                  <span className="update-timer-label">CHESSMATE • RELEASE WINDOW</span>
+                  <strong>
+                    {updateRemainingMs === 0
+                      ? 'UPDATE WINDOW REACHED'
+                      : 'A NEW CHESSMATE UPDATE IS COMING'}
+                  </strong>
+                  <p className="update-timer-description">
+                    {Array.isArray(updateConfig.description)
+                      ? updateConfig.description.join(' • ')
+                      : updateConfig.description || 'New features and improvements are on the way.'}
+                  </p>
+                </div>
               </div>
-              <time>{updateCountdown}</time>
-              {updateConfig.description && (
-                <p className="update-timer-description">
-                  {Array.isArray(updateConfig.description)
-                    ? updateConfig.description.join(' • ')
-                    : updateConfig.description}
-                </p>
-              )}
+              <div className="update-banner-clock">
+                <span>{updateRemainingMs === 0 ? 'RELEASE TIME' : 'GOING LIVE IN'}</span>
+                <time>{updateCountdown}</time>
+                <small>{updateConfig.date || 'PHILIPPINES TIME'}</small>
+              </div>
+              <div className="update-banner-track">
+                <span style={{
+                  width: `${Math.min(100, Math.max(0, updateRemainingMs / 180000 * 100))}%`
+                }} />
+              </div>
             </section>
           )}
 

@@ -6,18 +6,11 @@
   const installAction = $('pwa-action');
   const installClose = $('pwa-close');
 
-  const updateBanner = $('update-banner');
-  const updateTitle = $('update-title');
-  const updateCountdown = $('update-countdown');
-  const updateDate = $('update-date');
-  const updateDescription = $('update-description');
 
   if (!('serviceWorker' in navigator)) return;
 
   let installPrompt = null;
   let registration = null;
-  let releaseTime = null;
-  let releaseStarted = false;
   let refreshing = false;
 
   const hadController = !!navigator.serviceWorker.controller;
@@ -58,131 +51,18 @@
     window.location.reload();
   });
 
-  function formatTime(ms) {
-    const total = Math.max(0, Math.floor(ms / 1000));
-    const minutes = Math.floor(total / 60);
-    const seconds = total % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  }
-
-  function showUpdate(config) {
-    if (!updateBanner) return;
-    updateTitle.textContent = config.title || "ChessMate Scheduled Update";
-    updateDate.textContent = config.date || new Date(config.scheduledAt).toLocaleString();
-    updateDescription.textContent = Array.isArray(config.description)
-      ? config.description.join(" • ")
-      : String(config.description || "ChessMate improvements and new features");
-    updateBanner.hidden = false;
-    updateBanner.style.display = "";
-  }
-
-  function activateWaitingWorker() {
-    const waiting = registration?.waiting;
-
-    if (waiting) {
-      waiting.postMessage({ type: 'SKIP_WAITING' });
-      return true;
-    }
-
-    return false;
-  }
-
-  async function checkForRelease() {
-    if (!releaseStarted || !registration) return;
-
-    await registration.update().catch(() => {});
-
-    if (registration.waiting) {
-      activateWaitingWorker();
-    }
-  }
-
-  async function loadSchedule() {
-    try {
-      const response = await fetch('./update.json', {
-        cache: 'no-store'
-      });
-
-      if (!response.ok) throw new Error('Update configuration unavailable');
-
-      const config = await response.json();
-
-      if (!config.enabled || !config.scheduledAt) {
-        if (updateBanner) {
-          updateBanner.hidden = true;
-          updateBanner.style.display = "none";
-        }
-        return;
-      }
-
-      const parsed = Date.parse(config.scheduledAt);
-
-      if (!Number.isFinite(parsed)) {
-        console.error('Invalid scheduledAt in update.json');
-        return;
-      }
-
-      releaseTime = parsed;
-      showUpdate(config);
-      updateCountdown.textContent = formatTime(releaseTime - Date.now());
-
-      function tick() {
-        const remaining = releaseTime - Date.now();
-
-        if (remaining > 0) {
-          updateCountdown.textContent = formatTime(remaining);
-          return;
-        }
-
-        updateCountdown.textContent = '00:00';
-        updateBanner.hidden = true;
-        updateBanner.style.display = 'none';
-
-        if (!releaseStarted) {
-          releaseStarted = true;
-          updateTitle.textContent = 'ChessMate update is being released';
-          updateDescription.textContent =
-            'Applying the scheduled update. Please wait…';
-          checkForRelease();
-        }
-      }
-
-      tick();
-      setInterval(tick, 1000);
-
-      // Keep checking in case the new worker is still installing.
-      setInterval(() => {
-        if (releaseStarted && !refreshing) {
-          checkForRelease();
-        }
-      }, 5000);
-
-    } catch (error) {
-      console.error('Could not load update schedule:', error);
-    }
-  }
-
   navigator.serviceWorker.register('./sw.js', {
     scope: './',
     updateViaCache: 'none'
   }).then(async reg => {
-    registration = reg;
 
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing;
       if (!worker) return;
 
-      worker.addEventListener('statechange', () => {
-        if (
-          worker.state === 'installed' &&
-          releaseStarted
-        ) {
-          activateWaitingWorker();
-        }
-      });
+      worker.addEventListener('statechange', () => {      });
     });
 
-    await loadSchedule();
 
     await reg.update().catch(() => {});
 
