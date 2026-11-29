@@ -25,6 +25,8 @@ jobs:
       - name: Install React frontend dependencies
         run: npm ci --prefix frontend-vite --no-audit --no-fund
       - name: Build React/Vite frontend
+        env:
+          VITE_MAINTENANCE_MODE: 'false'
         run: npm run build --prefix frontend-vite
       - name: Configure Pages
         uses: actions/configure-pages@v5
