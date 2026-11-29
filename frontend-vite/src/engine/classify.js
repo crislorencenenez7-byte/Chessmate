@@ -21,8 +21,9 @@ import { Chess } from "../vendor/chess.js";
 
 export const CLASSES = {
   brilliant:  { label: "Brilliant",  glyph: "!!" },
+  book:       { label: "Book",       glyph: "♙"  },
   great:      { label: "Great",      glyph: "!"  },
-  best:       { label: "Best",       glyph: "★"  },
+  best:       { label: "Best Move",  glyph: "★"  },
   excellent:  { label: "Excellent",  glyph: "✓"  },
   good:       { label: "Good",       glyph: "•"  },
   inaccuracy: { label: "Inaccuracy", glyph: "?!" },

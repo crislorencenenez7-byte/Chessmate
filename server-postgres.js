@@ -48,7 +48,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "6mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "ChessMate API", version: require("./package.json").version, routes: ["/api/announcement", "/api/event", "/api/economy/equip"] }));
@@ -162,7 +162,7 @@ app.get("/api/event", async (req, res) => {
     const end = Date.parse(value.endAt || "");
     // A saved schedule is NEVER live until an Admin explicitly presses Start.
     const expired = value.status === "running" && Number.isFinite(end) && now >= end;
-    const active = value.status === "running" && Number.isFinite(end) && now < end;
+    const active = value.status === "running" && (!Number.isFinite(end) || now < end);
     res.json({ active, status: expired ? "ended" : (value.status || "idle"), startAt: value.startAt || null, endAt: value.endAt || null, event: "raining-tacos" });
   } catch (error) {
     console.error("Event status error:", error.message);
@@ -184,9 +184,7 @@ app.post("/api/admin/event", adminAuth, async (req, res) => {
       }
       value = { event: "raining-tacos", startAt: startAt.toISOString(), endAt: endAt.toISOString(), status: "scheduled" };
     } else if (action === "start") {
-      const end = Date.parse(current.endAt || "");
-      if (!current.startAt || !Number.isFinite(end) || end <= Date.now()) return res.status(400).json({ error: "Save a valid event schedule with an end time in the future before starting." });
-      value = { ...current, status: "running", startedAt: new Date().toISOString() };
+      value = { event: "raining-tacos", status: "running", startAt: new Date().toISOString(), endAt: null, startedAt: new Date().toISOString() };
     } else if (action === "end") {
       value = { ...current, status: "ended", endedAt: new Date().toISOString() };
     } else return res.status(400).json({ error: "Unknown event action. Use save, start, or end." });
@@ -196,7 +194,7 @@ app.post("/api/admin/event", adminAuth, async (req, res) => {
        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`,
       ["raining_tacos_event", JSON.stringify(value)]
     );
-    const active = value.status === "running" && Date.parse(value.endAt) > Date.now();
+    const active = value.status === "running";
     io.emit("event-state", { ...value, active });
     res.json({ success: true, ...value, active });
   } catch (error) {
@@ -387,7 +385,7 @@ app.post("/api/admin/tournament/reward", adminAuth, async (req,res) => {
 app.get("/api/admin/economy/pending-topups", adminAuth, async (req,res) => {
   try {
     const r = await pool.query(
-      `SELECT tr.reference,tr.php_amount,tr.diamonds,tr.status,tr.created_at,u.username
+      `SELECT tr.reference,tr.php_amount,tr.diamonds,tr.status,tr.created_at,tr.proof_data_url,u.username
        FROM topup_requests tr JOIN users u ON u.id=tr.user_id
        WHERE tr.status='pending' ORDER BY tr.created_at ASC`
     );
@@ -409,7 +407,7 @@ app.post("/api/admin/economy/verify-topup", adminAuth, async (req,res) => {
     if (row.status !== "pending") throw new Error("Top-up request is already processed.");
     await client.query("UPDATE topup_requests SET status='paid' WHERE id=$1",[row.id]);
     await client.query("UPDATE users SET diamonds=diamonds+$1 WHERE id=$2",[row.diamonds,row.user_id]);
-    await client.query("INSERT INTO diamond_ledger(user_id,amount,reason,reference) VALUES($1,$2,'Verified ₱10 top-up',$3)",[row.user_id,row.diamonds,reference]);
+    await client.query("INSERT INTO diamond_ledger(user_id,amount,reason,reference) VALUES($1,$2,$3,$4)",[row.user_id,row.diamonds,`Verified ₱${row.php_amount} top-up`,reference]);
     const balance=await client.query("SELECT diamonds FROM users WHERE id=$1",[row.user_id]);
     await client.query("COMMIT");
     res.json({success:true,reference,diamondsAdded:row.diamonds,balance:balance.rows[0].diamonds});
@@ -459,7 +457,11 @@ function profilePayload(row) {
   return { diamonds: row.diamonds, avatar: row.avatar_key, board: row.board_key };
 }
 app.get("/api/economy/catalog", (req, res) => {
-  res.json({ topup: { php: 10, diamonds: 2 }, cosmetics: Object.entries(COSMETICS).map(([key, item]) => ({ key, ...item })) });
+  res.json({
+    topupPackages: [{php:100,diamonds:10},{php:500,diamonds:50},{php:1000,diamonds:100},{php:2000,diamonds:200}],
+    gcash: { receiverName: process.env.GCASH_RECEIVER_NAME || "", receiverNumber: process.env.GCASH_RECEIVER_NUMBER || "", configured: Boolean(process.env.GCASH_RECEIVER_NUMBER) },
+    cosmetics: Object.entries(COSMETICS).map(([key, item]) => ({ key, ...item }))
+  });
 });
 app.get("/api/economy/me", auth, async (req, res) => {
   try {
@@ -479,13 +481,18 @@ app.get("/api/economy/ledger", auth, async (req,res) => {
 });
 // Creates a pending payment intent only. Diamonds are NOT granted until a verified payment webhook/admin confirmation exists.
 app.post("/api/economy/topup", auth, async (req, res) => {
+  const php = Number(req.body.php), diamonds = Number(req.body.diamonds);
+  const proof = String(req.body.proofDataUrl || "");
+  const packages = new Map([[100,10],[500,50],[1000,100],[2000,200]]);
+  if (!Number.isInteger(php) || packages.get(php) !== diamonds) return res.status(400).json({error:"Choose a valid Diamond package."});
+  if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof) || proof.length > 5_500_000) return res.status(400).json({error:"Upload a PNG, JPG or WebP payment screenshot (max 4 MB)."});
   const reference = "CM-" + crypto.randomBytes(8).toString("hex").toUpperCase();
   try {
     await pool.query(
-      "INSERT INTO topup_requests(user_id,php_amount,diamonds,reference) VALUES($1,10,2,$2)",
-      [req.user.id, reference]
+      "INSERT INTO topup_requests(user_id,php_amount,diamonds,reference,proof_data_url) VALUES($1,$2,$3,$4,$5)",
+      [req.user.id, php, diamonds, reference, proof]
     );
-    res.status(202).json({ status: "pending", reference, php: 10, diamonds: 2, message: "Payment request created. Diamonds will be credited only after payment is verified." });
+    res.status(202).json({ status: "pending", reference, php, diamonds, message: "Payment proof submitted. Diamonds will be credited only after Admin verifies the payment." });
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not create top-up request." }); }
 });
 app.post("/api/economy/purchase", auth, async (req, res) => {
@@ -764,32 +771,24 @@ app.post("/api/tournament/register", auth, async (req,res) => {
     client.release();
   }
 });
-app.get("/api/tournament/entries", async (req,res) => {
-  const season="open-season-1";
+app.get("/api/tournament/status", async (req,res) => {
   try {
-    const c=await pool.query("SELECT c.id,c.name FROM clan_members cm JOIN clans c ON c.id=cm.clan_id WHERE cm.user_id=$1",[req.user.id]);
-    if (!c.rows[0]) return res.status(400).json({error:"Join or create a clan in the separate Clan section first."});
-    const roster=await clanRoster(c.rows[0].id);
-    if (roster.length<3 || roster.length>5) return res.status(400).json({error:"Tournament clans must register 3–5 players."});
-    const alreadyRegistered=await pool.query("SELECT id FROM tournament_entries WHERE clan_id=$1 AND season=$2",[c.rows[0].id,season]);
-    const registeredBefore=await pool.query("SELECT COUNT(*)::int AS n FROM tournament_entries WHERE season=$1",[season]);
-    if (!alreadyRegistered.rowCount && registeredBefore.rows[0].n>=6) return res.status(409).json({error:"The six-Clan championship roster is already locked for this season."});
-    let entry=await pool.query("INSERT INTO tournament_entries(clan_id,season) VALUES($1,$2) ON CONFLICT(clan_id,season) DO NOTHING RETURNING id",[c.rows[0].id,season]);
-    let entryId=entry.rows[0]?.id;
-    if (!entryId) entryId=(await pool.query("SELECT id FROM tournament_entries WHERE clan_id=$1 AND season=$2",[c.rows[0].id,season])).rows[0]?.id;
-    const snapshotCount=await pool.query("SELECT COUNT(*)::int AS n FROM tournament_entry_players WHERE entry_id=$1",[entryId]);
-    if (snapshotCount.rows[0].n===0) {
-      await pool.query(`INSERT INTO tournament_entry_players(entry_id,user_id,rating_at_registration)
-        SELECT $1,u.id,u.rating FROM clan_members cm JOIN users u ON u.id=cm.user_id
-        WHERE cm.clan_id=$2 ON CONFLICT(entry_id,user_id) DO NOTHING`,[entryId,c.rows[0].id]);
-    }
-    const registeredRoster=await tournamentRoster(c.rows[0].id,season);
-    if (registeredRoster.length<3 || registeredRoster.length>5) return res.status(400).json({error:"The registered tournament roster must contain 3–5 players."});
-    const count=await pool.query("SELECT COUNT(*)::int AS n FROM tournament_entries WHERE season=$1",[season]);
-    if (count.rows[0].n>=6) await makeSixClanBracket(season,c.rows[0].id);
-    res.json({success:true,clan:c.rows[0],roster:registeredRoster.map(x=>({username:x.username,rating:x.rating})),registeredClans:count.rows[0].n,format:"Six-clan championship. Two opening matches, two semifinal byes, then the championship. In each clan match, highest ELO faces highest ELO, descending."});
-  } catch(e) { console.error("Tournament registration:",e); res.status(500).json({error:"Could not register clan."}); }
+    const r=await pool.query("SELECT value FROM app_settings WHERE key=$1",["tournament_status"]);
+    const value=r.rows[0]?.value||{status:"registration"};
+    res.json({status:value.status||"registration",startedAt:value.startedAt||null,endedAt:value.endedAt||null});
+  } catch(e) { res.status(500).json({error:"Could not load tournament status."}); }
 });
+app.post("/api/admin/tournament/control", adminAuth, async (req,res) => {
+  const action=String(req.body.action||"").toLowerCase();
+  if(!["start","end"].includes(action)) return res.status(400).json({error:"Use start or end."});
+  try {
+    const value=action==="start"?{status:"running",startedAt:new Date().toISOString()}:{status:"ended",endedAt:new Date().toISOString()};
+    await pool.query(`INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`,["tournament_status",JSON.stringify(value)]);
+    io.emit("tournament-state",value);
+    res.json({success:true,...value});
+  } catch(e) { res.status(500).json({error:"Could not change tournament status."}); }
+});
+
 app.get("/api/tournament/entries", async (req,res) => {
   try {
     const season="open-season-1";
@@ -806,12 +805,16 @@ app.get("/api/tournament/entries", async (req,res) => {
       const boards=[]; for(let i=0;i<Math.min(ra.length,rb.length);i++) boards.push({rank:i+1,playerA:ra[i].username,eloA:ra[i].rating,playerB:rb[i].username,eloB:rb[i].rating});
       matches.push({id:x.id,round:x.round,matchNumber:x.match_number,status:x.status,clanA:x.clan_a,clanB:x.clan_b,clanAId:x.a_id,clanBId:x.b_id,a_id:x.a_id,b_id:x.b_id,winner:x.winner,boards});
     }
-    res.json({entries:r.rows,matches,registeredCount:r.rowCount,required:6,champion:matches.find(x=>x.round===3&&x.status==="complete")?.winner||null,format:"Six-clan single-elimination championship. Each clan's players are paired highest ELO vs highest ELO, then descending."});
+    const statusRow=await pool.query("SELECT value FROM app_settings WHERE key=$1",["tournament_status"]);
+    const tournamentStatus=statusRow.rows[0]?.value||{status:"registration"};
+    res.json({entries:r.rows,matches,registeredCount:r.rowCount,required:6,status:tournamentStatus.status||"registration",startedAt:tournamentStatus.startedAt||null,endedAt:tournamentStatus.endedAt||null,champion:matches.find(x=>x.round===3&&x.status==="complete")?.winner||null,format:"Six-clan single-elimination championship. Each clan's players are paired highest ELO vs highest ELO, then descending."});
   } catch(e) { console.error(e); res.status(500).json({error:"Could not load tournament bracket."}); }
 });
 app.post("/api/admin/tournament/result", adminAuth, async (req,res) => {
   const matchId=Number(req.body.matchId), winnerId=Number(req.body.winnerClanId);
   if(!Number.isSafeInteger(matchId)||!Number.isSafeInteger(winnerId)) return res.status(400).json({error:"A match and winning clan are required."});
+  const status=await pool.query("SELECT value FROM app_settings WHERE key=$1",["tournament_status"]);
+  if((status.rows[0]?.value?.status||"registration")!=="running") return res.status(409).json({error:"Tournament matches are locked until an Admin starts the tournament."});
   const c=await pool.connect();
   try {
     await c.query("BEGIN");
