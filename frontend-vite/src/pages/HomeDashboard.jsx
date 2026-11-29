@@ -1,4 +1,4 @@
-import { ChevronRight,ChartNoAxesCombined,Crown,Users,Cpu,LogIn,LogOut,Shield,Swords,Trophy,UserPlus } from 'lucide-react'
+import { ChevronRight,ChartNoAxesCombined,Crown,Users,Cpu,LogIn,LogOut,Shield,Swords,Trophy,UserPlus,History } from 'lucide-react'
 
 const MODES=[
  {id:'ranked',title:'Ranked Match',desc:'Challenge players near your rating',tag:'COMPETITIVE',icon:Trophy},
