@@ -3,7 +3,7 @@ name: Build and Deploy React/Vite ChessMate
 on:
   push:
     branches:
-      - react-repaired-update
+      - main
   workflow_dispatch:
 
 permissions:
