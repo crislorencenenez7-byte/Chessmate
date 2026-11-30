@@ -175,7 +175,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   }
 
   useEffect(()=>{
-    if(!isAi||!alwaysShowBrilliantMove||!engineRef.current?.ready||isOver)return
+    if(!alwaysShowBrilliantMove||!engineRef.current?.ready||isOver)return
     let cancelled=false
     engineRef.current.analyze(fen,{depth:14,multipv:5,movetime:1100}).then(analysis=>{
       if(cancelled)return
@@ -184,7 +184,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
       setAdminHint(brilliant||great||best||fallback)
     }).catch(()=>{})
     return()=>{cancelled=true}
-  },[fen,isAi,isOver,alwaysShowBrilliantMove,engineState])
+  },[fen,isOver,alwaysShowBrilliantMove,engineState])
 
   useEffect(()=>{
     if(!showEvaluation || !engineRef.current?.ready || isOver) return
@@ -293,9 +293,9 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
     setSelected(''); setTargets([]); setThinking(false); setPromotion(null); setPremoveDraft(null);setAnalysisLines([]);setEvalText('0.0');setEvalPercent(50);setReviewResults([]);setAdminHint(null);finaleRef.current='';setFinaleReady(false)
   }
 
-  const arrowFrom = isAi && alwaysShowBrilliantMove && adminHint?.from
+  const arrowFrom = alwaysShowBrilliantMove && adminHint?.from
     ? squareCenter(adminHint.from, orientation) : null
-  const arrowTo = isAi && alwaysShowBrilliantMove && adminHint?.to
+  const arrowTo = alwaysShowBrilliantMove && adminHint?.to
     ? squareCenter(adminHint.to, orientation) : null
 
   if (isAi && !aiReady) {

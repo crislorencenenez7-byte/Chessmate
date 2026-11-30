@@ -1,19 +1,20 @@
-# ChessMate 4.1.1 — No Update Timers
+# ChessMate — Announcement & Brilliant Move update
 
-Changes in this archive:
-- Removed the scheduled-update countdown/banner styling from the React and legacy source styles.
-- Removed the obsolete `scripts/schedule-update.mjs` generator.
-- Kept both update manifests disabled (`enabled: false`).
-- Kept the Updates page, release notes, and release history.
-- Kept normal PWA service-worker update behavior.
-- Updated the 4.1.1 release notes and README to describe the no-timer behavior.
-- Changed `scripts/release.sh` into a verification/build script only. It does not bump the version, commit, push, or deploy.
+## Announcement dismissal
+- The 7-second announcement banner dismissal is now persisted in `localStorage`, keyed by announcement ID (or the existing stable fallback key).
+- Refreshing or reopening the PWA on the same browser/device will not show the same dismissed announcement again.
+- A newly published announcement with a new ID/key can still appear.
 
-Checks completed here:
-- `npm test`: 13/13 passed.
-- `npm run check:jsx`: 30 files parsed, 0 syntax errors.
-- `node --check server-postgres.js`: passed.
-- `node --check server/v410.js`: passed.
-- `bash -n scripts/release.sh`: passed.
+## Always Show Brilliant Move
+- The Owner/Admin account preference remains per-account through the existing preferences system.
+- When enabled, the move suggestion arrow is now analyzed and shown in every ChessMate game mode, not only vs Computer.
+- When disabled, the arrow is hidden.
+- Guest and regular accounts do not get the admin-only setting or arrow.
 
-The frontend dependency installation timed out in this environment, so the Vite production build was not rerun here. Run `bash scripts/release.sh` in Termux before committing/pushing; it performs the build and checks and does not push or deploy.
+## Future updates organization
+- Continue publishing versioned release notes through the existing Updates page (`/updates` history), grouped by version and release date. Keep future release notes in that existing release-history flow rather than mixing them into temporary announcements.
+
+## Verification
+- Root unit tests: 13/13 passed.
+- Dependency installation timed out in this environment, so the JSX parser and production frontend build were not run here.
+- Review on an Android browser/PWA is still required before production deployment.
