@@ -224,3 +224,12 @@ html, body, #root { max-width:100%; overflow-x:clip; }
   .mode-footer { font-size:6.5px; }
   .welcome-row h1 { font-size:25px; }
 }
+
+/* Keep the complete navigation reachable on short mobile screens. */
+.sidebar { overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin; }
+.sidebar nav { flex:0 0 auto; }
+.sidebar-bottom { flex:0 0 auto; }
+@media(max-width:720px) {
+  .sidebar { height:100dvh; max-height:100dvh; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
+  .sidebar .brand { flex:0 0 auto; }
+}

@@ -39,7 +39,8 @@ const PREF_SCHEMA = {
   coachVoice: v => typeof v === "boolean",
   allowSpectators: v => typeof v === "boolean",
   seenCycle: v => Number.isInteger(v) && v >= 0 && v < 1e7,
-  seenRelease: v => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v)
+  seenRelease: v => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v),
+  brilliantMoveEnabled: v => typeof v === "boolean"
 };
 
 function sanitizePreferences(input) {
