@@ -170,3 +170,57 @@ footer span{color:var(--accent);padding:0 6px}
 .mode-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}.mode-card{min-height:150px;height:100%}
 @media(max-width:640px){.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.mode-grid{grid-template-columns:1fr}}
+
+/* ChessMate UI spacing and responsive fit refresh */
+html, body, #root { max-width:100%; overflow-x:clip; }
+.app-shell, .main-content, .dashboard, .page-panel, .lobby-page { min-width:0; max-width:100%; }
+.dashboard { width:100%; max-width:1600px; padding-left:clamp(14px,3.2vw,52px); padding-right:clamp(14px,3.2vw,52px); }
+.topbar { padding-left:clamp(12px,2.8vw,42px); padding-right:clamp(12px,2.8vw,42px); min-width:0; }
+.top-left, .top-actions, .breadcrumb { min-width:0; }
+.mode-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; grid-auto-rows:1fr; gap:clamp(8px,1.2vw,15px); }
+.mode-card { min-width:0; height:100%; min-height:150px; overflow-wrap:anywhere; }
+.mode-card h3, .mode-card p, .mode-tag, .mode-footer { overflow-wrap:anywhere; }
+.mode-card p { line-height:1.45; }
+.bottom-grid { min-width:0; }
+.bottom-grid > *, .stats-grid > *, .data-panel, .data-row { min-width:0; }
+.data-row { overflow-wrap:anywhere; }
+@media(max-width:720px) {
+  .dashboard { padding:22px 12px 18px; }
+  .welcome-row { gap:10px; }
+  .welcome-row > div:first-child { min-width:0; }
+  .welcome-row h1 { overflow-wrap:anywhere; }
+  .hero-panel { margin-bottom:25px; }
+  .section-heading { gap:8px; align-items:flex-end; }
+  .section-note { text-align:right; }
+  .mode-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:7px; }
+  .mode-card { padding:9px 8px; min-height:142px; border-radius:10px; }
+  .mode-top { margin-bottom:9px; }
+  .mode-icon { width:29px; height:29px; border-radius:8px; }
+  .mode-icon svg { width:17px; height:17px; }
+  .mode-number { font-size:10px; }
+  .mode-tag { font-size:6.5px; letter-spacing:.55px; line-height:1.25; }
+  .mode-card h3 { font-size:clamp(10px,2.8vw,12px); line-height:1.2; margin:6px 0 4px; }
+  .mode-card p { font-size:clamp(8px,2.25vw,9px); line-height:1.35; }
+  .mode-footer { margin-top:9px; padding-top:7px; font-size:7px; gap:3px; }
+  .mode-footer svg { width:12px; height:12px; flex:none; }
+  .bottom-grid { gap:10px; }
+  .stats-panel, .activity-panel { padding:12px; }
+  .stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .stat { padding:4px 6px; }
+  .stat span { font-size:7px; letter-spacing:.4px; }
+  .stat b { font-size:clamp(15px,4vw,20px); }
+  .stat small { font-size:7px; overflow-wrap:anywhere; }
+  .topbar { padding-left:10px; padding-right:10px; }
+  .top-actions { gap:7px; }
+  .breadcrumb { gap:5px; font-size:10px; }
+}
+@media(max-width:380px) {
+  .dashboard { padding-left:9px; padding-right:9px; }
+  .mode-grid { gap:5px; }
+  .mode-card { padding:8px 6px; min-height:136px; }
+  .mode-tag { font-size:6px; letter-spacing:.3px; }
+  .mode-card h3 { font-size:10px; }
+  .mode-card p { font-size:8px; }
+  .mode-footer { font-size:6.5px; }
+  .welcome-row h1 { font-size:25px; }
+}
