@@ -73,3 +73,15 @@
 .announcement-profile-ring{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;padding:3px;border-radius:16px;border:1.5px solid #e4c77b;background:linear-gradient(145deg,#ffe6a4,#8d6828 52%,#f5d98d);box-shadow:0 0 0 2px #111b2d,0 0 16px #d8ae4b55}
 .announcement-profile{display:grid;place-items:center;width:100%;height:100%;border-radius:12px;background:radial-gradient(circle at 35% 20%,#526d99,#17243b 72%);color:#f7dfa0;font-size:23px;font-weight:950;text-shadow:0 2px 5px #0009;overflow:hidden}
 @media(max-width:560px){.announcement-profile-ring{width:40px;height:40px;flex-basis:40px;border-radius:13px}.announcement-profile{border-radius:10px;font-size:20px}}
+
+
+/* Separate planned roadmap items from published release history. */
+.future-updates-card{margin-bottom:16px}
+.future-updates-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.future-updates-heading h2{margin:3px 0 0}
+.roadmap-status{flex:0 0 auto;padding:6px 9px;border:1px solid #b89b5c66;border-radius:999px;color:#e7ca86;font-size:9px;font-weight:900;letter-spacing:.1em}
+.future-updates-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.future-update-item{min-width:0;padding:12px;border:1px solid #8ca3c51f;border-radius:12px;background:#111d30}
+.future-update-item b{display:block;color:#e9d39a;font-size:13px}
+.future-update-item p{margin:6px 0 0;color:#aebbd0;font-size:11px;line-height:1.5}
+@media(max-width:560px){.future-updates-grid{grid-template-columns:1fr}}
