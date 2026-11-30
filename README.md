@@ -1,82 +1,47 @@
-# React/Vite ChessMate
+# ChessMate 4.1.1
 
-This is the replacement frontend workspace for ChessMate. The active UI is React 19 + Vite; the original Node.js, Express, Socket.IO and PostgreSQL backend is retained. The old browser application is not used as a runtime fallback.
+Consolidated ChessMate project source. This package uses the active React 19 + Vite frontend while retaining the original browser chess client and its assets for compatibility.
 
-## Current implementation status
+## Preserved project areas
 
-The React workspace now includes:
-
-- React dashboard, account login/registration, leaderboard and match history.
-- Native React chessboard powered by the original bundled chess.js source.
-- Local two-player chess, Stockfish 19 Lite AI, promotion, drag/drop and tap controls, move notation, analysis mode and an engine-backed game-review flow.
-- Friends room and ranked matchmaking UI wired to the existing Socket.IO events.
-- Diamond Shop wired to the real economy/catalog/purchase/equip/top-up/ledger API.
-- Exclusive board artwork, original theme/effect modules, PixiJS renderer with Canvas fallback, theme-specific checkmate splashes and Admin Royal finale module.
-- Clan creation/joining, clan leaderboard, tournament registration and bracket display.
-- Admin announcement, Raining Tacos event and Brilliant-move setting panels using existing protected endpoints.
-- PWA manifest/service worker and an install prompt hook.
-
-Some legacy details still need full parity testing or additional UI work. See `MIGRATION-STATUS.md`; no item is considered production-complete merely because a component exists.
-
-## Project layout
-
-- `frontend-vite/` — active React 19 + Vite frontend.
-- `server-postgres.js`, `db.js` — existing backend/database.
-- `frontend-vite/public/` — original piece, avatar, theme, artwork and Stockfish assets.
-- `frontend-vite/src/components/effects/` — migrated original visual-effect modules and styles.
-- `frontend-vite/src/engine/` — Stockfish worker controller and original move classifier.
-- `migration-source/legacy-public/` — original frontend retained as read-only migration reference. It is not loaded by React.
-- `CHESSMATE-MASTER-MIGRATION-PROMPT.md` — full migration/upgrade specification.
-- `MIGRATION-STATUS.md` — implementation and verification checklist.
+- PostgreSQL, Express, JWT authentication and Socket.IO backend.
+- Existing chess client in `public/legacy.html` and `public/app.js`, including chess assets, themes, effects and Stockfish files.
+- React dashboard, chessboard, local/AI/online play, economy and Diamond Shop, cosmetics, clans, tournaments, announcements and event controls.
+- 4.1.0 additions: per-mode Rapid/Blitz/Bullet ratings, identity panels, friends, spectator mode, feedback, saved preferences, update centre, payment review and Admin Tools.
+- Separate React and legacy service workers so the two PWA shells do not overwrite each other's caches.
 
 ## Requirements
 
-- Node.js `>=22.13`
+- Node.js 22.13 or newer
 - PostgreSQL
-- `DATABASE_URL` and `JWT_SECRET` for the backend
+- A configured `DATABASE_URL` and a strong `JWT_SECRET`
 
-## Install and build
+## Install and run
 
-```bash
-npm install
-npm install --prefix frontend-vite
+```sh
+npm ci
+npm ci --prefix frontend-vite
+cp .env.example .env
+# Edit .env locally; add DATABASE_URL and a strong JWT_SECRET.
+npm test
+npm run check:jsx
 npm run build
-```
-
-The Vite production build is written to root `public/`, which Express serves. The GitHub Pages workflow also installs and builds `frontend-vite` before publishing this directory.
-
-## Run the backend
-
-Create a root `.env` using `.env.example`, configure `DATABASE_URL` and `JWT_SECRET`, then run:
-
-```bash
 npm start
 ```
 
-## Run the frontend in development
+The React/Vite build writes generated files to the root `public/` directory. The source frontend is in `frontend-vite/`. `public/legacy.html` remains available for the legacy client.
 
-Run the backend in one terminal, then:
+## Android / Termux
 
-```bash
-npm run dev:frontend
-```
+Install a supported Node.js version and unzip the project into a writable Termux directory. Run the install/build commands above from the project root. Building the frontend requires installing the Vite dependencies first.
 
-Vite proxies `/api` and `/socket.io` to `http://127.0.0.1:3000`.
+## Release and PWA notes
 
-## Maintenance gate
+- App version metadata is aligned to **4.1.1**.
+- The React PWA shell cache is bumped to `chessmate-react-shell-v4`.
+- The legacy page uses its own `legacy-sw.js` and `legacy-pwa.js`, preserving its previous offline asset list and scheduled-update behavior.
+- `public/` contains the previously generated bundle until `npm run build` is completed. Do not publish this ZIP as a finished release before rebuilding and checking the generated bundle.
+- GitHub Pages deployment is manual-only and requires the `release_approved` workflow input to be explicitly enabled. Render backend auto-deploy is disabled so an unverified migration is not deployed automatically. Run it only after staging, database, payment, multiplayer and browser/PWA checks pass.
+- No production deployment or GitHub push was performed while preparing this archive.
 
-`VITE_MAINTENANCE_MODE=true` remains enabled in development and production. To inspect the app locally for QA only, create `frontend-vite/.env.local`:
-
-```env
-VITE_MAINTENANCE_MODE=false
-```
-
-Do not change the production maintenance gate or deploy publicly until the outstanding checks are complete and the release is explicitly approved.
-
-## Release safety
-
-- No iframe or legacy-app redirect.
-- No mock data replacing live backend integrations.
-- No backend schema/API changes without source inspection.
-- No GitHub push or deployment without explicit approval.
-- The legacy `ship.sh` release path is disabled so it cannot accidentally publish the old frontend.
+See `MIGRATION-STATUS.md`, `REPAIR-REPORT.md` and `UPGRADE-4.1.0.md` for implementation details and outstanding verification.

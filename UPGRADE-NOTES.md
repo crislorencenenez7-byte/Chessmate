@@ -1,22 +1,22 @@
 # ChessMate Migration Notes
 
-This file records the source systems retained for the React/Vite migration. The legacy DOM implementation is historical reference code under `migration-source/legacy-public/`; it is not the active app.
+The active app is `frontend-vite/src/main.jsx` and `frontend-vite/src/App.jsx`. It uses React components, the existing API and Socket.IO events.
 
-## Original Exclusive Deals source
+## Retained legacy client and exclusive assets
 
-- `migration-source/legacy-public/js/themes.js`
-- `migration-source/legacy-public/js/mate-fx.js`
-- `migration-source/legacy-public/js/pixi-fx.js`
-- `migration-source/legacy-public/js/admin-royal-fx.js`
-- `migration-source/legacy-public/style.css`
-- `migration-source/legacy-public/themes/`
+The compatibility client is retained at `public/legacy.html`, with its JavaScript, styles, engine, avatars, themes, artwork and pieces under `public/`. The React app also contains the migrated effect modules and artwork under:
 
-These original modules/assets were copied or adapted into `frontend-vite/src/components/effects/` and `frontend-vite/public/themes/`. The React board connects the original effect functions to the native game state. The original backend catalog and economy endpoints remain the authority for cosmetic pricing, ownership and equip permissions.
+- `frontend-vite/src/components/effects/`
+- `frontend-vite/public/themes/`
+- `frontend-vite/src/components/board/`
+- `frontend-vite/src/components/admin/`
 
-## React replacement
+The backend catalog and economy endpoints remain authoritative for cosmetic pricing, ownership and equip permissions. The React client must never grant Admin privileges or cosmetic access based on client-side UI state.
 
-The active app is `frontend-vite/src/main.jsx` and `frontend-vite/src/App.jsx`. It uses React components, existing API endpoints and Socket.IO events. See `MIGRATION-STATUS.md` for the implementation/verification matrix.
+## React feature migration
+
+The React workspace includes the chessboard, game modes, dashboard, account pages, Shop, clans, tournaments, Admin workflows and the 4.1.0 ratings/friends/spectator/feedback/preferences/update features.
 
 ## Known limitations
 
-A source module being copied does not by itself prove full UI parity. The Admin release publishing UI, Admin tournament result/reward controls, full in-game AI reactions, complete PWA update lifecycle and several original game UX details still need migration/testing.
+A source module being present does not prove full UI parity. The Vite production build, database migration, real payment verification, multiplayer sessions, Stockfish browser execution, mobile touch behavior and complete PWA lifecycle still require testing. See `MIGRATION-STATUS.md`.

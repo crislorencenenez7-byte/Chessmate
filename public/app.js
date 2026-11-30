@@ -1993,44 +1993,6 @@ function setupUI() {
   };
   $("ai-start").onclick = startAi;
 
-  async function loadAdminReleaseStatus() {
-    const version = $("admin-release-version");
-    const status = $("admin-release-status");
-    const date = $("admin-release-date");
-    const note = $("admin-release-note");
-    const button = $("admin-refresh-release");
-
-    if (button) button.disabled = true;
-    if (note) note.textContent = "Checking published update configuration…";
-
-    try {
-      const response = await fetch("./update.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load update configuration.");
-      const config = await response.json();
-
-      if (version) version.textContent = config.version || "Version not set";
-      if (status) {
-        status.textContent = config.enabled && config.scheduledAt
-          ? "Scheduled"
-          : "No scheduled update";
-      }
-      if (date) {
-        date.textContent = config.enabled && config.scheduledAt
-          ? `Scheduled release: ${config.date || new Date(config.scheduledAt).toLocaleString()}`
-          : "No countdown is active. The Update Timer Banner remains available for future scheduled releases.";
-      }
-      if (note) {
-        note.textContent = "This panel is a release monitor. New site versions are published through the project deployment workflow.";
-      }
-    } catch (error) {
-      if (status) status.textContent = "Unavailable";
-      if (date) date.textContent = "Update configuration could not be checked.";
-      if (note) note.textContent = error.message;
-    } finally {
-      if (button) button.disabled = false;
-    }
-  }
-
   // Admin dashboard: only the verified CrisLorence account can open it.
   $("admin-open").onclick = async () => {
     if (!user?.isAdmin || !token) {
@@ -2045,7 +2007,6 @@ function setupUI() {
     try {
       await loadAdminSettings();
       await loadTacoEvent();
-      await loadAdminReleaseStatus();
       $("admin-panel").hidden = false;
       initAdminRoyalPreview();
       renderBadge();
@@ -2057,7 +2018,6 @@ function setupUI() {
     }
   };
 
-  $("admin-refresh-release").onclick = loadAdminReleaseStatus;
 
   $("admin-send-announcement").onclick = async () => {
     const button = $("admin-send-announcement");
