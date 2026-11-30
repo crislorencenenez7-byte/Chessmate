@@ -16,7 +16,7 @@ const RELEASE_4_1_1 = {
     "Friends: search, requests, accept/reject/remove, online status, activity and match invitations.",
     "Spectator mode: live synchronized board, spectator list and moderated spectator chat.",
     "Feedback Center for players with Admin review, status tracking and response history.",
-    "Server-timed six-hour update countdown with What's New and update history.",
+    "Updates page with What's New and release history; no scheduled update countdowns.",
     "Account preferences saved to the database and restored after refresh or sign-in.",
     "Payment submission with duplicate protection, proof de-duplication and visible status.",
     "Admin tools: server status, audit log, backup export, Owner-only role management, anti-cheat flags.",

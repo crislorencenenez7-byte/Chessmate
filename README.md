@@ -38,8 +38,9 @@ Install a supported Node.js version and unzip the project into a writable Termux
 ## Release and PWA notes
 
 - App version metadata is aligned to **4.1.1**.
+- No scheduled update timers or countdown banners are included. The Updates page keeps release notes/history, and normal PWA service-worker updates remain enabled.
 - The React PWA shell cache is bumped to `chessmate-react-shell-v4`.
-- The legacy page uses its own `legacy-sw.js` and `legacy-pwa.js`, preserving its previous offline asset list and scheduled-update behavior.
+- The legacy page uses its own service-worker registration and install prompt. Normal PWA service-worker updates remain enabled; scheduled update countdowns and banners are removed.
 - `public/` contains the previously generated bundle until `npm run build` is completed. Do not publish this ZIP as a finished release before rebuilding and checking the generated bundle.
 - GitHub Pages deployment is manual-only and requires the `release_approved` workflow input to be explicitly enabled. Render backend auto-deploy is disabled so an unverified migration is not deployed automatically. Run it only after staging, database, payment, multiplayer and browser/PWA checks pass.
 - No production deployment or GitHub push was performed while preparing this archive.
