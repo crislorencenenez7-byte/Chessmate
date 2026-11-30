@@ -98,7 +98,7 @@ async function adminAuth(req, res, next) {
 
   try {
     const result = await pool.query(
-      "SELECT id, username, is_admin FROM users WHERE id = $1",
+      "SELECT id, username, is_admin, avatar_key FROM users WHERE id = $1",
       [payload.id]
     );
 
@@ -231,7 +231,7 @@ app.post("/api/admin/announcement", adminAuth, async (req, res) => {
   if (!message || message.length > 180) return res.status(400).json({ error: "Announcement must be 1–180 characters." });
   const username = req.admin.username;
   const role = username.toLowerCase() === "crislorence" ? "OWNER" : "ADMIN";
-  const announcement = { id: crypto.randomUUID(), username, role, verified: true, message, createdAt: new Date().toISOString() };
+  const announcement = { id: crypto.randomUUID(), username, role, avatar: req.admin.avatar_key || "avatar_knight", verified: true, message, createdAt: new Date().toISOString() };
   try {
     await pool.query(
       `INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())

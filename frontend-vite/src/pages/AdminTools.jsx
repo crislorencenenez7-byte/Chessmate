@@ -109,7 +109,7 @@ export default function AdminTools({ user, onNotice }) {
   const Active = TABS.find(([k]) => k === tab)[1]
   return <section className="page-panel feature-page">
     <header className="feature-head"><div><span className="eyebrow">{user.role === 'OWNER' ? 'OWNER' : 'ADMIN'} CONSOLE</span><h1>Admin Tools</h1><p>Every action here is verified on the server and recorded in the audit log.</p></div></header>
-    <div className="chip-row tabs" role="tablist">{TABS.map(([k]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'chip on' : 'chip'} onClick={() => setTab(k)}>{k}</button>)}</div>
+    <nav className="admin-tools-tabs" role="tablist" aria-label="Admin tools sections">{TABS.map(([k], index) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'admin-tool-tab is-active' : 'admin-tool-tab'} onClick={() => setTab(k)}><span className="admin-tool-index">{String(index + 1).padStart(2, '0')}</span><span>{k}</span><span className="admin-tool-chevron">›</span></button>)}</nav>
     <div className="card"><Active user={user} onNotice={onNotice} /></div>
   </section>
 }

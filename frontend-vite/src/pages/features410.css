@@ -56,3 +56,20 @@
 .pay-steps{display:flex;gap:4px;font-size:11px;color:#8f9bc4}.pay-steps span{flex:1;text-align:center;padding:4px;border-radius:8px;background:rgba(120,140,255,.08)}.pay-steps .on{background:#4f46e5;color:#fff}
 .lobby-cats{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}
 .lobby-cats button{background:rgba(120,140,255,.12);border:1px solid rgba(120,140,255,.3);color:#d6dcff;border-radius:12px;padding:8px 16px;cursor:pointer}.lobby-cats button.on{background:#4f46e5;color:#fff}
+
+/* Admin Tools navigation: grouped, readable controls without horizontal scrolling. */
+.admin-tools-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:100%;min-width:0;margin:2px 0 4px}
+.admin-tool-tab{display:flex!important;align-items:center;gap:9px;min-width:0;min-height:48px;padding:10px 12px!important;border:1px solid rgba(120,140,255,.22)!important;border-radius:12px!important;background:linear-gradient(145deg,rgba(30,40,72,.92),rgba(15,21,42,.96))!important;color:#cbd5f5!important;text-align:left;font-size:12px!important;box-shadow:inset 0 1px rgba(255,255,255,.045);transition:border-color .18s,background .18s,transform .18s}
+.admin-tool-tab>span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.admin-tool-tab .admin-tool-index{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:8px;background:#ffffff0d;color:#92a5d8;font-size:9px;font-weight:900;letter-spacing:.04em}
+.admin-tool-tab .admin-tool-chevron{font-size:19px;line-height:1;color:#7d91c8}
+.admin-tool-tab.is-active{border-color:#8e9fffaa!important;background:linear-gradient(135deg,#354a9b,#25356d)!important;color:#fff!important;box-shadow:0 7px 20px #17265a66,inset 0 1px #ffffff25}
+.admin-tool-tab.is-active .admin-tool-index{background:#ffffff20;color:#fff}
+.admin-tool-tab:focus-visible{outline:2px solid #9eb7ff;outline-offset:2px}
+@media(max-width:760px){.admin-tools-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-tool-tab{min-height:46px;padding:9px 10px!important}}
+@media(max-width:360px){.admin-tools-tabs{grid-template-columns:1fr}.admin-tool-tab{min-height:42px}}
+
+/* Announcements show the publisher's account avatar inside a clear royal border. */
+.announcement-profile-ring{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;padding:3px;border-radius:16px;border:1.5px solid #e4c77b;background:linear-gradient(145deg,#ffe6a4,#8d6828 52%,#f5d98d);box-shadow:0 0 0 2px #111b2d,0 0 16px #d8ae4b55}
+.announcement-profile{display:grid;place-items:center;width:100%;height:100%;border-radius:12px;background:radial-gradient(circle at 35% 20%,#526d99,#17243b 72%);color:#f7dfa0;font-size:23px;font-weight:950;text-shadow:0 2px 5px #0009;overflow:hidden}
+@media(max-width:560px){.announcement-profile-ring{width:40px;height:40px;flex-basis:40px;border-radius:13px}.announcement-profile{border-radius:10px;font-size:20px}}
