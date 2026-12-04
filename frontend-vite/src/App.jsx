@@ -101,7 +101,7 @@ export default function App(){
   <video
    ref={introVideoRef}
    className="introduction-video"
-   src="/media/intro/ChessMate-Introduction-with-audio.mp4"
+   src={`${import.meta.env.BASE_URL}media/intro/ChessMate-Introduction-with-audio.mp4`}
    controls
    playsInline
    preload="metadata"
