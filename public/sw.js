@@ -1,10 +1,11 @@
-const CACHE_NAME = 'chessmate-react-shell-v8';
+const CACHE_NAME = 'chessmate-react-shell-v9';
 const appRoot = new URL('./', self.registration.scope).href;
 const legacyPage = new URL('legacy.html', appRoot).href;
 
 // Keep the legacy chess client usable offline while the React shell is the default app.
 const CORE = [
   appRoot,
+  './experimental-react/',
   legacyPage,
   './legacy-pwa.js',
   './app.js',
