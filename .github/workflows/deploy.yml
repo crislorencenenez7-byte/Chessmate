@@ -38,7 +38,6 @@ jobs:
           npm run check:jsx
           node --check server-postgres.js
           node --check db.js
-          node scripts/check-release.mjs
 
       - name: Install React frontend dependencies
         working-directory: frontend-vite
@@ -49,6 +48,9 @@ jobs:
         env:
           VITE_MAINTENANCE_MODE: 'false'
         run: npm run build
+
+      - name: Run release validation
+        run: node scripts/check-release.mjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
