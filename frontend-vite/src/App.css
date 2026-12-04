@@ -233,3 +233,10 @@ html, body, #root { max-width:100%; overflow-x:clip; }
   .sidebar { height:100dvh; max-height:100dvh; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
   .sidebar .brand { flex:0 0 auto; }
 }
+
+
+/* ChessMate 4.1.6 - Introduction video */
+.introduction-panel{max-width:1000px}
+.introduction-video{display:block;width:100%;max-height: min(68vh,650px);background:#080b12;border-radius:16px;object-fit:contain;margin:22px 0}
+.intro-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 20px}
+.intro-controls button{display:inline-flex;align-items:center;justify-content:center;gap:8px}

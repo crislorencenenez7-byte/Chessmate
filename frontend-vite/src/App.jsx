@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { io } from 'socket.io-client'
-import { Crown,Swords,Users,Cpu,ChartNoAxesCombined,Trophy,History,Bell,ChevronRight,Zap,Shield,Menu,X,LogIn,LogOut,UserPlus,RefreshCw,ShoppingBag,UserCircle,Castle,Diamond,BadgeCheck } from 'lucide-react'
+import { Crown,Film,Play,Pause,RotateCcw,Swords,Users,Cpu,ChartNoAxesCombined,Trophy,History,Bell,ChevronRight,Zap,Shield,Menu,X,LogIn,LogOut,UserPlus,RefreshCw,ShoppingBag,UserCircle,Castle,Diamond,BadgeCheck } from 'lucide-react'
 import ChessBoard from './components/board/ChessBoard.jsx'
 import DiamondShop from './components/shop/DiamondShop.jsx'
 import HomeDashboard from './pages/HomeDashboard.jsx'
@@ -31,7 +31,7 @@ const MODES=[
  {id:'local',title:'Two Players',desc:'Play on the same device',icon:Swords,tag:'LOCAL'},
  {id:'analysis',title:'Analysis Board',desc:'Explore positions and moves',icon:ChartNoAxesCombined,tag:'IMPROVE'},
 ]
-const NAV=[['Overview',ChartNoAxesCombined],['Friends',Users],['Spectate',Swords],['Feedback',Bell],['Updates',Zap],['Settings',Menu],['Leaderboard',Trophy],['Game History',History],['Diamond Shop',ShoppingBag],['Profile',UserCircle],['Clans & Tournament',Castle]]
+const NAV=[['Overview',ChartNoAxesCombined],['Game Introduction',Film],['Friends',Users],['Spectate',Swords],['Feedback',Bell],['Updates',Zap],['Settings',Menu],['Leaderboard',Trophy],['Game History',History],['Diamond Shop',ShoppingBag],['Profile',UserCircle],['Clans & Tournament',Castle]]
 
 export default function App(){
  const [active,setActive]=useState('Overview'),[menuOpen,setMenuOpen]=useState(false)
@@ -43,6 +43,8 @@ export default function App(){
  const [startupLoading,setStartupLoading]=useState(true)
  const [socketReady,setSocketReady]=useState(false),[wallet,setWallet]=useState(null),[eventActive,setEventActive]=useState(false),[eventInfo,setEventInfo]=useState(null),[announcement,setAnnouncement]=useState(null),[dismissedAnnouncementId,setDismissedAnnouncementId]=useState(''),[installPrompt,setInstallPrompt]=useState(null)
  const socketRef=useRef(null)
+ const [introPlaying,setIntroPlaying]=useState(false)
+ const introVideoRef=useRef(null)
  const currentAnnouncementKey=announcementKey(announcement)
  const {prefs,setPref,status:prefsStatus,retry:retryPrefs}=usePreferences(user,token)
  const [invite,setInvite]=useState(null),[spectateCode,setSpectateCode]=useState('')
@@ -74,10 +76,50 @@ export default function App(){
  const cancelQueue=()=>{socketRef.current?.emit('cancel-queue');setQueueStatus('Search cancelled.')}
  const exitGame=()=>{if(online)online.socket.emit('leave-room',online.code);setOnline(null);setScreen('home');setActive('Overview')}
 
+ const toggleIntroPlayback=()=>{
+  const video=introVideoRef.current
+  if(!video)return
+  if(video.paused){
+   video.play().catch(()=>setNotice('Unable to play the introduction video.'))
+  }else video.pause()
+ }
+ const replayIntro=()=>{
+  const video=introVideoRef.current
+  if(!video)return
+  video.currentTime=0
+  video.play().catch(()=>setNotice('Unable to replay the introduction video.'))
+ }
+
  if(startupLoading)return <div className="startup-screen"><div className="startup-emblem"><Crown size={42}/></div><b>CHESSMATE</b><span>THINK SMARTER. PLAY BETTER.</span><i/></div>
  return <div className="app-shell"><aside className={`sidebar ${menuOpen?'sidebar-open':''}`}><div className="brand"><div className="brand-mark"><Crown size={23}/></div><span>Chess<b>Mate</b><small>PREMIUM CHESS</small></span><button className="mobile-close" onClick={()=>setMenuOpen(false)}><X/></button></div><div className="side-label">WORKSPACE</div><nav>{NAV.map(([label,Icon])=><button key={label} className={`nav-item ${active===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/><span>{label}</span>{active===label&&<i className="nav-indicator"/>}</button>)}</nav><div className="side-label tools-label">QUICK PLAY</div>{MODES.slice(0,3).map(m=><button className="nav-item" key={m.id} onClick={()=>startGame(m.id)}><m.icon size={18}/><span>{m.title}</span></button>)}{user?.isAdmin&&<button className="nav-item" onClick={()=>go('Admin Tools')}><Shield size={18}/><span>Admin Tools</span></button>}{user?.isAdmin&&<button className="nav-item" onClick={()=>go('Admin Dashboard')}><Shield size={18}/><span>Admin Dashboard</span></button>}<div className="sidebar-bottom"><div className="upgrade-card"><div className="upgrade-icon"><Zap size={19}/></div><b>ChessMate Collection</b><p>Unlock your signature board.</p><button onClick={()=>go('Diamond Shop')}>OPEN DIAMOND SHOP ↗</button></div><div className="profile-mini" data-pfx={(wallet?.board||user?.board)?.startsWith('board_')?(wallet?.board||user?.board).replace('board_',''):undefined}><div className="pf-fx">{Array.from({length:6},(_,i)=><i key={i} style={{'--x':`${12+i*14}%`,'--d':`${i*.37}s`,'--t':`${3.2+i*.22}s`,'--s':'.8'}}/>)}</div><div className={`avatar ${user?.isAdmin?'avatar-verified':''}`}>{user?.isAdmin?'♛':user?.username?.[0]?.toUpperCase()||'G'}</div><div className="profile-text"><b>{user?.username||'Guest Player'}</b><span>{user?`${user.rating} ELO`:'Not signed in'}</span></div>{user?<button className="mini-action" onClick={logout}><LogOut size={17}/></button>:<button className="mini-action" onClick={()=>setAuthOpen(true)}><LogIn size={17}/></button>}</div></div></aside>{menuOpen&&<div className="overlay" onClick={()=>setMenuOpen(false)}/>}<main className="main-content"><header className="topbar"><div className="top-left"><button className="menu-toggle" onClick={()=>setMenuOpen(true)}><Menu/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/><b>{screen==='game'?'Game':screen==='lobby'?'Multiplayer Lobby':active}</b></div></div><div className="top-actions">{user&&<button className="diamond-top-button" onClick={()=>go('Diamond Shop')}><Diamond size={17}/><b>{wallet?.diamonds??user.diamonds??0}</b><span>SHOP</span></button>}<div className="online-status"><span/> {socketReady?'MULTIPLAYER READY':'API CONNECTED'}</div><button className="icon-button" onClick={refresh} title="Refresh"><RefreshCw size={18}/></button><button className="icon-button" onClick={()=>setNotice('No new notifications.')}><Bell size={19}/></button>{installPrompt&&<button className="auth-top-button" onClick={async()=>{await installPrompt.prompt();setInstallPrompt(null)}}>Install app</button>}{user?<button className="top-avatar" onClick={logout}>{user.username[0].toUpperCase()}</button>:<button className="auth-top-button" onClick={()=>setAuthOpen(true)}>Log in</button>}</div></header>
  {eventActive&&<div className="event-schedule-banner is-active"><span>🌮</span><div><b>LIVE EVENT · RAINING TACOS</b><p>The event was started by an Admin.</p><small>Live until an Admin ends it.</small></div></div>}
  {announcement?.message&&currentAnnouncementKey!==dismissedAnnouncementId&&!readDismissedAnnouncement(currentAnnouncementKey)&&<div className="global-announcement-banner"><div className="announcement-profile-ring"><div className="announcement-profile">{({avatar_knight:'♞',avatar_crown:'♛',avatar_dragon:'🐉',avatar_phoenix:'🔥',avatar_tournament_laurel:'🏅'})[announcement.avatar]||((announcement.role||'').toUpperCase()==='OWNER'?'♛':(announcement.username||'A').slice(0,1).toUpperCase())}</div></div><div className="announcement-content"><div className="announcement-author"><b className="announcement-name">{announcement.username||'ChessMate Admin'}</b><BadgeCheck size={18} aria-label="Verified"/><span className="announcement-role">{announcement.role||'ADMIN'}</span></div><p>{announcement.message}</p></div></div>}
+ {screen==='home'&&active==='Game Introduction'&&<section className="page-panel introduction-panel">
+  <span className="eyebrow">WELCOME TO CHESSMATE</span>
+  <h1>Game Introduction</h1>
+  <p>Watch the ChessMate introduction video.</p>
+  <video
+   ref={introVideoRef}
+   className="introduction-video"
+   src="/media/intro/ChessMate-Introduction-with-audio.mp4"
+   controls
+   playsInline
+   preload="metadata"
+   onPlay={()=>setIntroPlaying(true)}
+   onPause={()=>setIntroPlaying(false)}
+   onEnded={()=>setIntroPlaying(false)}
+  />
+  <div className="intro-controls">
+   <button className="play-button" onClick={toggleIntroPlayback}>
+    {introPlaying?<Pause size={17}/>:<Play size={17}/>}
+    {introPlaying?'Pause':'Play'}
+   </button>
+   <button className="subtle-button" onClick={replayIntro}>
+    <RotateCcw size={17}/> Replay
+   </button>
+  </div>
+  <button className="subtle-button" onClick={()=>go('Overview')}>← Back to ChessMate</button>
+ </section>}
  {screen==='game'&&<ChessBoard key={online?.code||gameMode} prefs={prefs} setPref={setPref} mode={gameMode} user={user} onExit={exitGame} initialTheme={online?.boardTheme||wallet?.board||user?.board||'classic'} online={online} alwaysShowBrilliantMove={Boolean(user?.isAdmin && prefs.brilliantMoveEnabled)} availableBoards={wallet?.owned||[]} />}
  {screen==='lobby'&&<section className="lobby-page"><span className="eyebrow">MULTIPLAYER ARENA</span><h1>{gameMode==='ranked'?'Ranked Matchmaking':'Play with Friends'}</h1><p>Secure server-authoritative games. Log in to create or join a room.</p><div className="lobby-cats" role="radiogroup" aria-label="Game mode">{Object.keys(CATEGORY_LABEL).map(c=><button key={c} role="radio" aria-checked={prefs.defaultCategory===c} className={prefs.defaultCategory===c?'on':''} onClick={()=>setPref('defaultCategory',c)}>{CATEGORY_LABEL[c]} · {CATEGORY_CLOCK[c]}</button>)}</div>{gameMode==='friends'?<div className="lobby-cards"><article><h2>Create private room</h2><p>Generate a room code and share it with your opponent.</p><button className="play-button" onClick={createRoom}>Create room</button>{createdCode&&<div className="room-code">{createdCode}<button onClick={()=>navigator.clipboard?.writeText(createdCode)}>Copy</button></div>}</article><article><h2>Join a room</h2><p>Enter the room code shared by your friend.</p><input value={roomCode} onChange={e=>setRoomCode(e.target.value.toUpperCase())} placeholder="ROOM CODE" maxLength={8}/><button className="play-button" onClick={joinRoom}>Join room</button></article></div>:<article className="ranked-card"><Trophy size={36}/><h2>Find a ranked opponent</h2><p>Players are matched within the server's rating range.</p><button className="play-button" onClick={rankedQueue}>Find match</button><button className="subtle-button" onClick={cancelQueue}>Cancel search</button></article>}{queueStatus&&<p className="lobby-status">{queueStatus}</p>}<button className="subtle-button" onClick={()=>setScreen('home')}>← Back to ChessMate</button></section>}
  {screen==='home'&&active==='Overview'&&<HomeDashboard user={user} leaderboard={leaderboard} wallet={wallet} startGame={startGame} logout={logout} openAuth={mode=>{setAuthMode(mode);setAuthOpen(true)}}/>}
