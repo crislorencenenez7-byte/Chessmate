@@ -1,0 +1,7 @@
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-01.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-02.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-03.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-04.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-05.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-06.mp4'
+file '/data/data/com.termux/files/home/Chessmate-github/media/intro/render/scene-07.mp4'

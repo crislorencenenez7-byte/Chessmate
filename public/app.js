@@ -299,6 +299,11 @@ function renderIntroScene() {
   $("intro-step-label").textContent = introIndex === INTRO_SCENES.length - 1 ? "Introduction complete" : "Please continue through the full guide";
   $("intro-next").innerHTML = introIndex === INTRO_SCENES.length - 1 ? 'Enter ChessMate <span aria-hidden="true">♟</span>' : 'Continue <span aria-hidden="true">→</span>';
   $("intro-art").dataset.scene = String(introIndex);
+  $("intro-cinematic").dataset.scene = String(introIndex);
+  const stage = $("intro-stage");
+  stage.classList.remove("scene-enter");
+  void stage.offsetWidth;
+  stage.classList.add("scene-enter");
 }
 function openIntroduction() {
   introIndex = 0;
@@ -2362,6 +2367,7 @@ socket.on("notice", t => {
 setupUI();
 refreshMe().then(() => {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");
+  if (store(INTRO_SEEN_KEY) !== "1") openIntroduction();
   if (requestedMode === "admin") {
     if (user?.isAdmin) $("admin-open")?.click();
     else toast("Admin access required.");
@@ -2371,7 +2377,6 @@ refreshMe().then(() => {
   if (allowedModes.includes(requestedMode)) {
     document.querySelector(`[data-mode="${requestedMode}"]`)?.click();
   }
-  if (store(INTRO_SEEN_KEY) !== "1") openIntroduction();
 });
 loadPublicSettings();
 loadTacoEvent();
