@@ -1,18 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// React preview builds are isolated from the live classic ChessMate homepage.
 export default defineConfig({
   base: './',
   plugins: [react()],
-  server: {
-    host: '0.0.0.0',
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:3000', changeOrigin: true },
-      '/socket.io': { target: 'http://127.0.0.1:3000', ws: true, changeOrigin: true },
-    },
-  },
-  build: {
-    outDir: '../public',
-    emptyOutDir: false,
-  },
+  build: { outDir: '../public/experimental-react', emptyOutDir: true }
 })

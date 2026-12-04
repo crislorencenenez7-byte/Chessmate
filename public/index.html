@@ -1,18 +1,382 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f1216" />
-    <meta name="description" content="ChessMate — native React chess platform" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <title>ChessMate — React Edition</title>
-    <script src="./config.js"></script>
-    <script type="module" crossorigin src="./assets/index-G4-dSM8l.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Ddz5ZqnX.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1216">
+<title>ChessMate</title>
+<link rel="icon" type="image/svg+xml" href="./pieces/wN.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app">
+
+<header id="topbar">
+  <a class="brand" href="#" id="brand">
+<img src="./pieces/wN.svg" alt="" width="30" height="30"><span>Chess<b>Mate</b></span></a>
+  <div class="header-right">
+    <span id="user-rating" class="rating">Guest</span>
+    <button id="auth-open" class="ghost small">Log in</button>
+  </div>
+</header>
+
+<div id="pwa-banner" class="pwa-banner" hidden><span id="pwa-message">Install ChessMate for quick access.</span><button id="pwa-action" class="small primary" type="button">Install</button><button id="pwa-close" class="small ghost" type="button" aria-label="Dismiss">×</button></div>
+
+<section id="update-banner" class="update-banner" hidden aria-live="polite">
+  <div class="update-banner-top">
+    <strong id="update-title">ChessMate Scheduled Update</strong>
+    <span class="update-timer">Timer: <b id="update-countdown">15:00</b></span>
+  </div>
+  <p><strong>Date:</strong> <time id="update-date"></time></p>
+  <p><strong>Description:</strong> <span id="update-description"></span></p>
+</section>
+
+<main>
+
+<!-- HOME -->
+<section id="home" class="screen active">
+  <div class="economy-strip">
+    <div class="mini-profile"><span id="home-avatar" class="avatar-orb">♞</span><span><b id="home-username">Guest Player</b><small id="home-diamonds">0 Diamonds</small></span></div>
+    <div class="economy-actions"><button id="open-shop" class="primary small">💎 Diamond Shop</button><button id="open-profile" class="ghost small">Profile & Clan</button><button id="replay-intro" class="ghost small" type="button">Game Introduction</button></div>
+  </div>
+  <div class="hero">
+    <div class="hero-text">
+      <div class="home-kicker"><span class="kicker-dot"></span> THE NEXT GENERATION OF CHESS</div>
+      <p class="eyebrow">THINK. PLAY. IMPROVE.</p>
+      <h1>Your next move<br><em>starts here.</em></h1>
+      <p class="muted">Play chess, challenge friends, climb the ranks — with a real Stockfish engine checking every move.</p>
+      <button id="home-sound-toggle" class="home-sound-toggle" type="button" aria-pressed="true">
+        <span class="sound-icon">♫</span>
+        <span class="sound-label">Sound On</span>
+      </button>
+    </div>
+    <div class="hero-board" id="hero-board" aria-hidden="true"></div>
+  </div>
+
+  <div class="home-section-heading">
+    <div>
+      <span class="section-overline">YOUR PLAYGROUND</span>
+      <h2>Choose your game</h2>
+    </div>
+    <span class="mode-count">09 MODES</span>
+  </div>
+  <div class="mode-grid">
+    <button class="mode-card" data-mode="ranked">
+      <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+      <b>Ranked Match</b><small>Gain or lose ELO</small>
+    </button>
+    <button class="mode-card" data-mode="friends">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg>
+      <b>Play with Friends</b><small>Create or join a room</small>
+    </button>
+    <button class="mode-card" data-mode="ai">
+      <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+      <b>Play vs Computer</b><small>Five strength levels</small>
+    </button>
+    <button class="mode-card" data-mode="local">
+      <span class="pcs"><img src="./pieces/wP.svg" alt="" width="24" height="24"><img src="./pieces/bP.svg" alt="" width="24" height="24"></span>
+      <b>Two Players</b><small>Play on this device</small>
+    </button>
+    <button class="mode-card" data-mode="analysis">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+      <b>Analysis Board</b><small>Explore any position</small>
+    </button>
+    <button class="mode-card" data-mode="leaderboard">
+      <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <b>Leaderboard</b><small>Top rated players</small>
+    </button>
+    <button class="mode-card" data-mode="history">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <b>Match History</b><small>Your recent games</small>
+    </button>
+    <button class="mode-card" data-mode="clan">
+      <svg viewBox="0 0 24 24"><path d="M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 4a3 3 0 0 1 0 6M18 14a4 4 0 0 1 3 4v2"/></svg>
+      <b>Clans</b><small>Create, join and climb Clan ranks</small>
+    </button>
+    <button class="mode-card tournament-mode-card" data-mode="tournament">
+      <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+      <b>Tournament Mode</b><small>Compete with the community</small>
+      <span class="tournament-tag">CLAN 3–5 PLAYERS</span>
+    </button>
+  </div>
+  <div id="home-message" class="notice"></div>
+<button id="admin-open" class="ghost small" hidden>Admin Dashboard</button>
+</section>
+
+<!-- GAME: only the board, the evaluation bar and the move information -->
+<section id="game" class="screen">
+  <div class="game-wrap" id="game-wrap">
+    <div class="game-top">
+      <button id="back-home" class="ghost small">← Menu</button>
+      <div class="game-heading"><b id="game-title">Chess Match</b><small id="game-subtitle">White to move</small></div>
+      <button id="resign" class="ghost small">Resign</button>
+    </div>
+
+    <div class="players">
+      <div class="pl" id="pl-top"><i class="disc"></i><span class="pn"></span><span class="pr"></span></div>
+      <div class="pl" id="pl-bot"><i class="disc"></i><span class="pn"></span><span class="pr"></span></div>
+    </div>
+
+    <div id="notation" class="notation" aria-label="Move notation"></div>
+
+    <div class="board-area">
+      <div class="eval" id="eval" title="Stockfish evaluation">
+        <div class="eval-label top" id="eval-top"></div>
+        <div class="eval-bar" id="eval-bar" role="img" aria-label="Evaluation bar">
+          <div class="eval-fill" id="eval-fill"></div>
+          <i class="eval-mid"></i>
+        </div>
+        <div class="eval-label bottom" id="eval-bottom"></div>
+      </div>
+      <div class="board-frame">
+        <div id="board" class="board" aria-label="Chess board"></div>
+        <div id="promo" class="promo hidden"></div>
+        <div id="overlay" class="overlay hidden">
+          <div class="result-card">
+            <h2 id="result-title">Game over</h2>
+            <p id="result-detail" class="muted"></p>
+            <p id="result-rating" class="result-rating"></p>
+            <div class="row">
+              <button id="result-review" class="secondary">View board</button>
+              <button id="result-menu" class="primary">Menu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="game-tools">
+      <button id="premove-cancel" class="ghost small hidden">Cancel Premove</button>
+    </div>
+  </div>
+</section>
+
+<!-- COMPUTER SETUP -->
+<section id="ai-setup" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Play vs Computer</h2>
+  <div class="form-card">
+    <p class="eyebrow">CHOOSE YOUR OPPONENT</p>
+    <div id="bot-roster" class="bot-roster"></div>
+    <p class="muted tiny">These are Stockfish-powered challenge profiles, not the official original Mittens or a historically exact Bobby Fischer engine. Displayed Elo values are challenge labels, not verified FIDE ratings.</p>
+    <p class="eyebrow">YOUR COLOR</p>
+    <div class="seg" id="ai-color">
+      <button data-v="w" class="on"><img src="./pieces/wK.svg" alt="" width="22" height="22"> White</button>
+      <button data-v="r">Random</button>
+      <button data-v="b"><img src="./pieces/bK.svg" alt="" width="22" height="22"> Black</button>
+    </div>
+    <button id="ai-start" class="primary">Start game</button>
+  </div>
+</section>
+
+<!-- FRIENDS -->
+<section id="friends" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Play with Friends</h2>
+  <p class="muted">Create a private room or join with a room code.</p>
+  <div class="form-card">
+    <button id="create-room" class="primary">Create Private Room</button>
+    <div id="room-code-box" class="room-code hidden">ROOM CODE <strong id="room-code"></strong><button id="copy-code" class="secondary">Copy code</button><p class="muted">Share this code with your friend.</p></div>
+    <div class="separator">OR JOIN A ROOM</div>
+    <input id="join-code" maxlength="6" placeholder="Enter room code" autocapitalize="characters">
+    <button id="join-room" class="secondary">Join Room</button>
+    <p id="friends-status" class="notice"></p>
+  </div>
+</section>
+
+<!-- RANKED -->
+<section id="ranked" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Ranked Match</h2>
+  <div class="rank-card">
+    <p class="eyebrow">YOUR CURRENT RATING</p>
+    <strong id="rank-rating">800</strong>
+    <span id="rank-tier">Bronze</span>
+    <p class="muted">Rating changes after every completed ranked game.</p>
+    <button id="find-match" class="primary">Find Ranked Match</button>
+    <button id="cancel-match" class="secondary hidden">Cancel Search</button>
+    <p id="rank-status" class="notice"></p>
+  </div>
+  <p class="muted tiny">Ranked games require an account. Leaving a ranked game counts as a resignation.</p>
+</section>
+
+<!-- LEADERBOARD -->
+<section id="leaderboard" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Leaderboard</h2>
+  <div id="leader-list" class="list">Loading…</div>
+</section>
+
+<!-- HISTORY -->
+<section id="history" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Match History</h2>
+  <div id="history-list" class="list">Loading…</div>
+</section>
+
+
+<!-- DIAMOND SHOP -->
+<section id="shop" class="screen shop-screen">
+  <button class="ghost back">← Menu</button>
+  <div class="shop-heading"><div><span class="section-overline">CHESSMATE COSMETICS</span><h2>Diamond Shop</h2><p class="muted">₱10 top-up = 2 Diamonds. Premium cosmetics are permanent unlocks.</p></div><div class="diamond-balance">💎 <b id="shop-balance">0</b></div></div>
+  <div class="topup-card"><div><b>Starter top-up</b><small>₱10 · 2 Diamonds</small></div><button id="topup-10" class="primary">Request Top-up</button></div>
+  <p id="topup-note" class="notice">Payment processing is not connected yet. A request stays pending until payment is verified.</p>
+  <h3>Diamond Transaction History</h3><div id="diamond-history" class="list">Loading…</div>
+  <h3>Exclusive Deals</h3><p class="muted">Special premium designs. Owner and Admin accounts receive free access.</p>
+  <div id="exclusive-grid" class="cosmetic-grid">Loading Exclusive Deals…</div>
+  <h3>Profile & Board Cosmetics</h3><div id="cosmetic-grid" class="cosmetic-grid">Loading cosmetics…</div>
+</section>
+<!-- PLAYER PROFILE -->
+<section id="profile" class="screen">
+  <button class="ghost back">← Menu</button><h2>Player Profile</h2>
+  <div class="profile-card"><span id="profile-avatar" class="avatar-large">♞</span><div><h3 id="profile-name">Guest</h3><p id="profile-stats" class="muted">Log in to view your profile.</p></div></div>
+  <div id="profile-clan" class="clan-info"></div>
+</section>
+
+<!-- CLANS: independent from tournaments -->
+<section id="clan" class="screen">
+  <button class="ghost back">← Menu</button>
+  <div class="tournament-panel clan-panel">
+    <p class="tournament-overline">CHESSMATE COMMUNITY</p>
+    <h2>Clans</h2>
+    <p class="muted">Create or join a Clan. Build a roster of 3–5 players for tournament registration.</p>
+    <div class="clan-management">
+      <h3>Create a Clan</h3>
+      <input id="clan-name" type="text" maxlength="24" placeholder="Enter Clan name">
+      <button id="clan-create" class="primary">Create Clan</button>
+      <h3>Join a Clan</h3>
+      <input id="clan-code" type="text" maxlength="32" placeholder="Enter invite code">
+      <button id="clan-join" class="secondary">Join Clan</button>
+    </div>
+    <h3>My Clan</h3>
+    <div id="clan-info" class="clan-info">Log in to create or join a Clan.</div>
+    <h3>Clan Leaderboard</h3>
+    <div id="clan-leaderboard" class="list">Loading…</div>
+  </div>
+</section>
+
+<!-- TOURNAMENT MODE -->
+<section id="tournament" class="screen tournament-screen">
+  <button class="ghost back">← Menu</button>
+  <div class="tournament-panel">
+    <div class="tournament-emblem" aria-hidden="true">♜</div>
+    <p class="tournament-overline">CHESSMATE COMMUNITY</p>
+    <h2>Clan Tournament</h2>
+    <p class="muted">Register your Clan here after building a roster of 3–5 players in the separate Clans section. Six registered Clans enter a randomized championship bracket.</p>
+    <button id="tournament-register" class="primary">Register Clan for Tournament</button>
+    <div id="tournament-status" class="notice"></div>
+    <div class="tournament-rewards"><b>Champion rewards</b><p>Tournament Laurel profile emblem + Slate Arena chessboard. These are modest tournament-only cosmetics, separate from premium Diamond Shop designs.</p></div><h3>Registered Clans · <span id="tournament-count">0/6</span></h3><div id="tournament-entries" class="list">Loading…</div><h3>Championship Bracket</h3><div id="tournament-bracket" class="list">Waiting for six registered Clans…</div>
+  </div>
+</section>
+
+<!-- ADMIN DASHBOARD -->
+<section id="admin" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2>Admin Dashboard</h2>
+
+  <p id="admin-error" class="notice"></p>
+
+  <div id="admin-panel" class="form-card" hidden>
+    <div class="admin-heading">
+      <h3>Welcome, CrisLorence</h3>
+    </div>
+
+    <div class="admin-feature-panel">
+      <h3>Announcement Panel</h3>
+      <p class="muted">Send a message to every connected player. It disappears after 7 seconds.</p>
+      <input id="admin-announcement" maxlength="180" placeholder="Write an announcement...">
+      <button id="admin-send-announcement" class="primary">Publish Announcement</button>
+      <p id="admin-status" class="notice" aria-live="polite"></p>
+    </div>
+
+    <div class="admin-feature-panel">
+      <h3>Event Panel</h3>
+      <p class="muted">Control live events for all connected players.</p>
+      <div class="taco-event-card">
+        <div class="taco-event-icon" aria-hidden="true">🌮</div>
+        <div>
+          <strong>Raining Tacos Event</strong>
+          <p class="muted tiny">Tacos rain on the Main Page only. No animation or sound during chess games.</p>
+        </div>
+      </div>
+      <div class="row taco-event-actions">
+        <button id="admin-start-event" class="primary" type="button">Start Event</button>
+        <button id="admin-end-event" class="secondary" type="button">End Event</button>
+      </div>
+      <p id="event-status" class="notice" aria-live="polite">Checking event status…</p>
+    </div>
+
+    <div class="admin-feature-panel admin-release-panel">
+      <h3>Update & Release Panel</h3>
+      <p class="muted">Check the current ChessMate release and scheduled update status.</p>
+      <div class="release-info-grid">
+        <div class="release-info-card">
+          <span>Current Version</span>
+          <strong id="admin-release-version">Checking…</strong>
+        </div>
+        <div class="release-info-card">
+          <span>Update Banner</span>
+          <strong id="admin-release-status">Checking…</strong>
+        </div>
+      </div>
+      <p id="admin-release-date" class="release-date">Checking release schedule…</p>
+      <button id="admin-refresh-release" class="secondary" type="button">Refresh Update Status</button>
+      <p id="admin-release-note" class="notice" aria-live="polite">Release information loads from the published update configuration.</p>
+    </div>
+
+    <div class="admin-feature-panel admin-royal-panel">
+      <div class="admin-royal-head"><h3>Admin Royal Board</h3><span class="admin-only-badge">ADMIN ONLY</span></div>
+      <p class="muted">Exclusive to verified administrators. The server selects it automatically whenever an Admin is playing. It is not sold in the cosmetics shop and regular players cannot equip it.</p>
+      <figure class="admin-royal-figure">
+        <img id="admin-royal-preview-img" data-src="./themes/admin-royal-board.svg" alt="Admin Royal Chess Board: black and gold marble squares, ornate gold frame with blue gemstones, crowns and royal side panels" width="1300" height="920" decoding="async">
+        <i class="admin-preview-king" aria-hidden="true"></i>
+      </figure>
+      <div class="admin-royal-profile">
+        <div id="admin-royal-avatar" class="admin-royal-avatar-slot"></div>
+        <div><strong>Royal profile frame</strong><p class="muted tiny">Your existing profile picture inside an animated 3D gold frame with crown and gemstones.</p></div>
+      </div>
+      <ol class="admin-royal-priority">
+        <li><b>Admin Royal Board</b> when a verified Admin is playing</li>
+        <li><b>Exclusive Deals board</b> when no Admin is present</li>
+        <li><b>Classic Board</b> as the fallback</li>
+      </ol>
+      <button id="admin-royal-replay" class="secondary" type="button">Preview Checkmate Animation</button>
+      <p id="admin-royal-note" class="notice" aria-live="polite">Preview only. No game, rating or result is affected.</p>
+    </div>
+  </div>
+</section>
+
+<!-- AUTH -->
+<section id="auth" class="screen">
+  <button class="ghost back">← Menu</button>
+  <h2 id="auth-title">Welcome to ChessMate</h2>
+  <div class="form-card">
+    <input id="auth-user" autocomplete="username" placeholder="Username" autocapitalize="none">
+    <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Password">
+    <button id="auth-submit" class="primary">Log in</button>
+    <button id="auth-switch" class="ghost">Create an account</button>
+    <p id="auth-error" class="notice"></p>
+  </div>
+</section>
+
+</main>
+<div id="intro-cinematic" class="intro-cinematic" hidden role="dialog" aria-modal="true" aria-labelledby="intro-title">
+  <div class="intro-backdrop" aria-hidden="true"></div>
+  <div class="intro-stage">
+    <div class="intro-topline"><span class="intro-brand-mark">♞</span><span>CHESSMATE · PLAYER GUIDE</span><span id="intro-progress">01 / 07</span></div>
+    <div class="intro-art" id="intro-art" aria-hidden="true"><span class="intro-orbit orbit-one"></span><span class="intro-orbit orbit-two"></span><span class="intro-hero-piece">♞</span><span class="intro-spark spark-one">✦</span><span class="intro-spark spark-two">✧</span></div>
+    <p class="intro-eyebrow" id="intro-eyebrow">WELCOME TO THE ARENA</p>
+    <h2 id="intro-title">Welcome to ChessMate</h2>
+    <p class="intro-copy" id="intro-copy"></p>
+    <div class="intro-facts" id="intro-facts"></div>
+    <div class="intro-footer"><span id="intro-step-label">Your journey starts here</span><button id="intro-next" class="primary" type="button">Continue <span aria-hidden="true">→</span></button></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+</div>
+<script src="./config.js"></script>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js" onerror="this.onerror=null;this.src='https://chessmate-api-djx5.onrender.com/socket.io/socket.io.js'"></script>
+<script type="module" src="./app.js"></script>
+<script defer src="./pwa.js"></script>
+</body>
 </html>

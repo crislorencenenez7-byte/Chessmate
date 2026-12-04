@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chessmate-react-shell-v5';
+const CACHE_NAME = 'chessmate-react-shell-v6';
 const appRoot = new URL('./', self.registration.scope).href;
 const legacyPage = new URL('legacy.html', appRoot).href;
 
