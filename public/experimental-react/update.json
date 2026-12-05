@@ -1,0 +1,10 @@
+{
+  "enabled": false,
+  "version": "4.1.1",
+  "title": "ChessMate 4.1.1 \u2014 Consolidated feature and PWA refresh",
+  "description": [
+    "Preserves the existing chess client, economy, admin, clans, tournaments, themes and Stockfish assets",
+    "Includes the 4.1.0 ratings, friends, spectator, feedback, preferences and admin tools",
+    "Aligns release metadata and refreshes the installed PWA service-worker cache"
+  ]
+}

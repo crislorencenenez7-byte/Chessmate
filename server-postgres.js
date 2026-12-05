@@ -267,6 +267,7 @@ function publicUser(u) {
     draws: u.draws,
     diamonds: u.diamonds ?? 0,
     avatar: u.avatar_key || "avatar_knight",
+    introSeen: u.intro_seen === true,
     board: u.board_key || "classic"
   };
 }
@@ -290,7 +291,7 @@ app.post("/api/register", async (req, res) => {
 
   try {
     const result = await pool.query(
-      "INSERT INTO users(username,password_hash) VALUES($1,$2) RETURNING *",
+      "INSERT INTO users(username,password_hash,intro_seen) VALUES($1,$2,FALSE) RETURNING *",
       [username, bcrypt.hashSync(password, 10)]
     );
 
@@ -351,6 +352,17 @@ app.get("/api/me", auth, async (req, res) => {
   } catch (error) {
     console.error("Profile error:", error.message);
     res.status(500).json({ error: "Could not load profile." });
+  }
+});
+
+
+app.post("/api/intro/complete", auth, async (req, res) => {
+  try {
+    await pool.query("UPDATE users SET intro_seen=TRUE WHERE id=$1", [req.user.id]);
+    res.json({ ok: true, introSeen: true });
+  } catch (error) {
+    console.error("Intro completion error:", error.message);
+    res.status(500).json({ error: "Could not save intro status." });
   }
 });
 

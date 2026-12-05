@@ -54,6 +54,7 @@ async function initDb() {
   await pool.query(
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE"
   );
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS intro_seen BOOLEAN NOT NULL DEFAULT TRUE");
 
   // Preserve existing admins and ensure both designated admins stay Admin.
   // The Owner is always Admin. The legacy second Admin is seeded only until the 4.1.0 migration has
