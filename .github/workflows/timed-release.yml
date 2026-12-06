@@ -1,0 +1,111 @@
+name: ChessMate timed release promotion
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: chessmate-timed-promotion
+  cancel-in-progress: false
+
+jobs:
+  validate-and-promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main workflow host
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: production
+
+      - name: Checkout release candidate
+        uses: actions/checkout@v4
+        with:
+          ref: advance-server
+          path: candidate
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            candidate/package-lock.json
+            candidate/frontend-vite/package-lock.json
+
+      - name: Install root dependencies
+        working-directory: candidate
+        run: npm ci --no-audit --no-fund
+
+      - name: Server syntax checks
+        working-directory: candidate
+        run: |
+          node --check server-postgres.js
+          node --check db.js
+
+      - name: Install frontend dependencies
+        working-directory: candidate
+        run: npm ci --prefix frontend-vite --no-audit --no-fund
+
+      - name: Frontend lint
+        working-directory: candidate
+        run: npm run lint --prefix frontend-vite
+
+      - name: Build Advance channel
+        working-directory: candidate
+        env:
+          VITE_CHESSMATE_SERVER_CHANNEL: advance
+          VITE_MAINTENANCE_MODE: "false"
+        run: npm run build --prefix frontend-vite
+
+      - name: Validate release bundle
+        working-directory: candidate
+        run: node scripts/check-release.mjs
+
+      - name: Check release timer
+        id: timer
+        working-directory: candidate
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const c = JSON.parse(fs.readFileSync('frontend-vite/public/update.json', 'utf8'));
+          if (c.enabled !== true) throw new Error('Release timer is disabled.');
+          const at = Date.parse(c.scheduledAt);
+          if (!Number.isFinite(at)) throw new Error('Invalid scheduledAt timestamp.');
+          const due = Date.now() >= at;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `due=${due}\n`);
+          console.log(`Timer ${new Date(at).toISOString()} due=${due}`);
+          NODE
+
+      - name: Create or reuse promotion PR
+        if: steps.timer.outputs.due == 'true'
+        id: pr
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          n="$(gh pr list --base main --head advance-server --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$n" ]; then
+            gh pr create --base main --head advance-server \
+              --title "Release ChessMate 4.1.0 — Full System Upgrade" \
+              --body "Timed release promotion. The scheduled workflow reran syntax, lint, build, and release-bundle validation after the configured timer reached zero."
+            n="$(gh pr list --base main --head advance-server --state open --json number --jq '.[0].number')"
+          fi
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Merge after successful checks
+        if: steps.timer.outputs.due == 'true' && steps.pr.outputs.number != ''
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # No branch-protection bypass. Required reviews/checks remain enforced.
+          gh pr merge "${{ steps.pr.outputs.number }}" --merge --delete-branch=false
