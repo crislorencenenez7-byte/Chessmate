@@ -1,18 +1,34 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { fileURLToPath } from 'node:url'
 
-export default defineConfig({
-  base: './',
-  plugins: [react()],
-  server: {
-    host: '0.0.0.0',
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:3101', changeOrigin: true },
-      '/socket.io': { target: 'http://127.0.0.1:3101', ws: true, changeOrigin: true },
+const envDir = fileURLToPath(new URL('.', import.meta.url))
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir, 'VITE_')
+  const isAdvance = env.VITE_CHESSMATE_SERVER_CHANNEL === 'advance'
+
+  return {
+    base: './',
+    envDir,
+    plugins: [react()],
+    server: {
+      host: '0.0.0.0',
+      proxy: {
+        '/api': {
+          target: 'http://127.0.0.1:3101',
+          changeOrigin: true,
+        },
+        '/socket.io': {
+          target: 'http://127.0.0.1:3101',
+          ws: true,
+          changeOrigin: true,
+        },
+      },
     },
-  },
-  build: {
-    outDir: '../public/experimental-react',
-    emptyOutDir: true,
-  },
+    build: {
+      outDir: isAdvance ? '../public/experimental-react' : '../public',
+      emptyOutDir: true,
+    },
+  }
 })

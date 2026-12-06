@@ -9,3 +9,4 @@ data/*.db-*
 *.before-*
 .DS_Store
 frontend-vite/.env*
+!frontend-vite/.env.production

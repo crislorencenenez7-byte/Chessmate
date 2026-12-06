@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - advance/big-update-preview
   workflow_dispatch:
 
 permissions:
