@@ -240,3 +240,83 @@ html, body, #root { max-width:100%; overflow-x:clip; }
 .introduction-video{display:block;width:100%;max-height: min(68vh,650px);background:#080b12;border-radius:16px;object-fit:contain;margin:22px 0}
 .intro-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0 20px}
 .intro-controls button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+
+
+/* Main PWA scheduled update countdown */
+.update-timer-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 16px 20px 18px;
+  padding: 17px 20px;
+  border: 1px solid #d7ad5570;
+  border-radius: 17px;
+  background:
+    radial-gradient(circle at 90% 0%, #d7ad5522, transparent 42%),
+    linear-gradient(125deg, #211b11, #111722 68%, #17130d);
+  box-shadow: 0 12px 32px #0005, inset 0 1px #ffffff12;
+}
+.update-timer-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.update-timer-eyebrow {
+  color: #e6c477;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.update-timer-copy strong {
+  color: #fff2d2;
+  font-size: clamp(14px, 2vw, 18px);
+}
+.update-timer-date {
+  color: #aeb6c3;
+  font-size: 11px;
+}
+.update-timer-values {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+}
+.update-timer-unit {
+  display: grid;
+  justify-items: center;
+  min-width: 53px;
+  padding: 8px 7px;
+  border: 1px solid #d7ad5544;
+  border-radius: 10px;
+  background: #080b11a8;
+}
+.update-timer-unit b {
+  color: #f4d58e;
+  font-size: 21px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.update-timer-unit small {
+  margin-top: 4px;
+  color: #aeb6c3;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.update-timer-reached {
+  color: #f4d58e;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+@media(max-width:620px) {
+  .update-timer-banner {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 12px 10px 16px;
+    padding: 14px;
+  }
+  .update-timer-values { justify-content: space-between; }
+  .update-timer-unit { flex: 1; min-width: 0; }
+  .update-timer-unit b { font-size: 19px; }
+}
