@@ -54,17 +54,11 @@ async function initDb() {
   await pool.query(
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE"
   );
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS intro_seen BOOLEAN NOT NULL DEFAULT TRUE");
 
   // Preserve existing admins and ensure both designated admins stay Admin.
-  // The Owner is always Admin. The legacy second Admin is seeded only until the 4.1.0 migration has
-  // run once; after that the Owner manages Admin roles from the dashboard and a restart never undoes it.
-  const migrated = (await pool.query("SELECT to_regclass('schema_migrations') AS t")).rows[0].t
-    ? (await pool.query("SELECT 1 FROM schema_migrations WHERE name='410_core.sql'")).rowCount > 0
-    : false;
   await pool.query(
-    "UPDATE users SET is_admin = TRUE WHERE LOWER(username) = LOWER($1) OR (NOT $3::boolean AND LOWER(username) = LOWER($2))",
-    ["CrisLorence", "josephsolo", migrated]
+    "UPDATE users SET is_admin = TRUE WHERE LOWER(username) IN (LOWER($1), LOWER($2))",
+    ["CrisLorence", "josephsolo"]
   );
 
   const adminCheck = await pool.query(

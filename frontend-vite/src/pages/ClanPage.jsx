@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Users, Shield, Copy, RefreshCw, Trophy } from 'lucide-react'
 import './FeaturePages.css'
-const API = window.CHESSMATE_API_URL || ''
+import { API_BASE } from '../services/api.js'
+const API = API_BASE
 export default function ClanPage({ token, onNotice }) {
  const [clan,setClan]=useState(null),[leaderboard,setLeaderboard]=useState([]),[name,setName]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false)
  async function load(){try{const [a,b]=await Promise.all([fetch(`${API}/api/clans/me`,{headers:{Authorization:`Bearer ${token}`}}),fetch(`${API}/api/clans/leaderboard`)]);const x=await a.json(),y=await b.json();if(!a.ok)throw Error(x.error||'Could not load clan');setClan(x.clan);setLeaderboard(y.clans||[])}catch(e){onNotice(e.message)}}

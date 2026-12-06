@@ -20,18 +20,6 @@ if (fs.existsSync(envFile)) {
 }
 
 const { pool, initDb, initAdminSettings } = require("./db");
-const { runMigrations } = require("./server/migrate");
-const ELO = require("./server/elo");
-const Clock = require("./server/clock");
-const V410 = require("./server/v410");
-const { moderateChat } = require("./server/validate");
-const APP_VERSION = require("./package.json").version;
-const STARTED_AT = Date.now();
-let v410api = null;
-const bannedIds = new Set();
-function auditLog(actor, action, target, detail) {
-  return v410api ? v410api.audit(actor, action, target, detail) : Promise.resolve();
-}
 
 const app = express();
 const server = http.createServer(app);
@@ -54,7 +42,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
@@ -78,11 +66,10 @@ function auth(req, res, next) {
   const token = (req.headers.authorization || "").replace(/^Bearer /, "");
   try {
     req.user = jwt.verify(token, SECRET);
+    next();
   } catch {
-    return res.status(401).json({ error: "Please log in." });
+    res.status(401).json({ error: "Please log in." });
   }
-  if (bannedIds.has(String(req.user.id))) return res.status(403).json({ error: "This account has been suspended." });
-  next();
 }
 
 
@@ -98,7 +85,7 @@ async function adminAuth(req, res, next) {
 
   try {
     const result = await pool.query(
-      "SELECT id, username, is_admin, avatar_key FROM users WHERE id = $1",
+      "SELECT id, username, is_admin FROM users WHERE id = $1",
       [payload.id]
     );
 
@@ -209,7 +196,6 @@ app.post("/api/admin/event", adminAuth, async (req, res) => {
     );
     const active = value.status === "running";
     io.emit("event-state", { ...value, active });
-    auditLog(req.admin, `event.${action}`, "raining-tacos", {});
     res.json({ success: true, ...value, active });
   } catch (error) {
     console.error("Event update error:", error.message);
@@ -231,7 +217,7 @@ app.post("/api/admin/announcement", adminAuth, async (req, res) => {
   if (!message || message.length > 180) return res.status(400).json({ error: "Announcement must be 1–180 characters." });
   const username = req.admin.username;
   const role = username.toLowerCase() === "crislorence" ? "OWNER" : "ADMIN";
-  const announcement = { id: crypto.randomUUID(), username, role, avatar: req.admin.avatar_key || "avatar_knight", verified: true, message, createdAt: new Date().toISOString() };
+  const announcement = { id: crypto.randomUUID(), username, role, verified: true, message, createdAt: new Date().toISOString() };
   try {
     await pool.query(
       `INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW())
@@ -239,7 +225,6 @@ app.post("/api/admin/announcement", adminAuth, async (req, res) => {
       ["global_announcement", JSON.stringify(announcement)]
     );
     io.emit("global-announcement", announcement);
-    auditLog(req.admin, "announcement.publish", null, { length: String(announcement.message || "").length });
     res.json({ success: true, announcement });
   } catch (error) {
     console.error("Announcement save error:", error.message);
@@ -260,14 +245,12 @@ function publicUser(u) {
     isAdmin: u.is_admin === true,
     role: roleOfUser(u.username, u.is_admin === true),
     rating: u.rating,
-    ratings: u.ratings || undefined,
     highestRating: u.highest_rating,
     wins: u.wins,
     losses: u.losses,
     draws: u.draws,
     diamonds: u.diamonds ?? 0,
     avatar: u.avatar_key || "avatar_knight",
-    introSeen: u.intro_seen === true,
     board: u.board_key || "classic"
   };
 }
@@ -291,7 +274,7 @@ app.post("/api/register", async (req, res) => {
 
   try {
     const result = await pool.query(
-      "INSERT INTO users(username,password_hash,intro_seen) VALUES($1,$2,FALSE) RETURNING *",
+      "INSERT INTO users(username,password_hash) VALUES($1,$2) RETURNING *",
       [username, bcrypt.hashSync(password, 10)]
     );
 
@@ -324,7 +307,6 @@ app.post("/api/login", async (req, res) => {
       });
     }
 
-    if (u.banned_at) return res.status(403).json({ error: "This account has been suspended." });
     res.json({ token: tokenFor(u), user: publicUser(u) });
   } catch (error) {
     console.error("Login error:", error.message);
@@ -345,24 +327,10 @@ app.get("/api/me", auth, async (req, res) => {
       return res.status(404).json({ error: "Account not found." });
     }
 
-    const rr = await pool.query("SELECT category,rating FROM user_ratings WHERE user_id=$1", [req.user.id]);
-    const ratings = { rapid: u.rating, blitz: ELO.DEFAULT_RATING, bullet: ELO.DEFAULT_RATING };
-    for (const r of rr.rows) ratings[r.category] = r.rating;
-    res.json({ user: { ...publicUser(u), ratings } });
+    res.json({ user: publicUser(u) });
   } catch (error) {
     console.error("Profile error:", error.message);
     res.status(500).json({ error: "Could not load profile." });
-  }
-});
-
-
-app.post("/api/intro/complete", auth, async (req, res) => {
-  try {
-    await pool.query("UPDATE users SET intro_seen=TRUE WHERE id=$1", [req.user.id]);
-    res.json({ ok: true, introSeen: true });
-  } catch (error) {
-    console.error("Intro completion error:", error.message);
-    res.status(500).json({ error: "Could not save intro status." });
   }
 });
 
@@ -407,7 +375,6 @@ app.post("/api/admin/tournament/reward", adminAuth, async (req,res) => {
     const u=await pool.query("SELECT id FROM users WHERE LOWER(username)=LOWER($1)",[username]);
     if (!u.rows[0]) return res.status(404).json({error:"Player not found."});
     await pool.query("INSERT INTO cosmetic_purchases(user_id,cosmetic_key) VALUES($1,$2) ON CONFLICT DO NOTHING",[u.rows[0].id,key]);
-    auditLog(req.admin,"tournament.reward",username,{key});
     res.json({success:true,username,key});
   } catch(e) { res.status(500).json({error:"Could not grant reward."}); }
 });
@@ -438,13 +405,11 @@ app.post("/api/admin/economy/verify-topup", adminAuth, async (req,res) => {
     const row=pending.rows[0];
     if (!row) throw new Error("Top-up request not found.");
     if (row.status !== "pending") throw new Error("Top-up request is already processed.");
-    await client.query("UPDATE topup_requests SET status='paid',reviewed_by=$2,reviewed_at=NOW() WHERE id=$1",[row.id,req.admin.id]);
+    await client.query("UPDATE topup_requests SET status='paid' WHERE id=$1",[row.id]);
     await client.query("UPDATE users SET diamonds=diamonds+$1 WHERE id=$2",[row.diamonds,row.user_id]);
     await client.query("INSERT INTO diamond_ledger(user_id,amount,reason,reference) VALUES($1,$2,$3,$4)",[row.user_id,row.diamonds,`Verified ₱${row.php_amount} top-up`,reference]);
     const balance=await client.query("SELECT diamonds FROM users WHERE id=$1",[row.user_id]);
     await client.query("COMMIT");
-    auditLog(req.admin,"payment.approve",reference,{diamonds:row.diamonds,php:row.php_amount});
-    for (const sid of socketIdsOf(row.user_id)) io.to(sid).emit("payment-updated",{reference,status:"approved"});
     res.json({success:true,reference,diamondsAdded:row.diamonds,balance:balance.rows[0].diamonds});
   } catch(e) { await client.query("ROLLBACK"); res.status(400).json({error:e.message}); }
   finally { client.release(); }
@@ -514,40 +479,21 @@ app.get("/api/economy/ledger", auth, async (req,res) => {
     res.json({transactions:r.rows});
   } catch(e) { res.status(500).json({error:"Could not load Diamond history."}); }
 });
-// Creates a pending payment request only. Diamonds are NOT granted until an Admin verifies the payment.
-// Duplicate protection: per-submission idempotency key, a reusable-screenshot hash and a cap on open requests.
-const topupLimiter = require("./server/rateLimit").createLimiter({ windowMs: 3600_000, max: 10 });
+// Creates a pending payment intent only. Diamonds are NOT granted until a verified payment webhook/admin confirmation exists.
 app.post("/api/economy/topup", auth, async (req, res) => {
-  if (!topupLimiter(`u${req.user.id}`)) return res.status(429).json({ error: "Too many payment submissions. Try again later." });
   const php = Number(req.body.php), diamonds = Number(req.body.diamonds);
   const proof = String(req.body.proofDataUrl || "");
-  const payerReference = String(req.body.payerReference || "").trim().toUpperCase();
-  const payerName = String(req.body.payerName || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);
-  const idem = String(req.body.idempotencyKey || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64) || null;
   const packages = new Map([[100,10],[500,50],[1000,100],[2000,200]]);
   if (!Number.isInteger(php) || packages.get(php) !== diamonds) return res.status(400).json({error:"Choose a valid Diamond package."});
-  if (!/^[A-Z0-9]{6,32}$/.test(payerReference)) return res.status(400).json({error:"Enter the payment reference number from your receipt (6–32 letters or numbers)."});
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof) || proof.length > 5_500_000) return res.status(400).json({error:"Upload a PNG, JPG or WebP payment screenshot (max 4 MB)."});
   const reference = "CM-" + crypto.randomBytes(8).toString("hex").toUpperCase();
-  const proofHash = crypto.createHash("sha256").update(proof).digest("hex");
   try {
-    const open = await pool.query("SELECT COUNT(*)::int n FROM topup_requests WHERE user_id=$1 AND status='pending'", [req.user.id]);
-    if (open.rows[0].n >= 3) return res.status(429).json({ error: "You already have 3 payments awaiting review. Please wait for an Admin to review them." });
     await pool.query(
-      "INSERT INTO topup_requests(user_id,php_amount,diamonds,reference,proof_data_url,proof_hash,idempotency_key,payer_name,payer_reference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-      [req.user.id, php, diamonds, reference, proof, proofHash, idem, payerName || null, payerReference]
+      "INSERT INTO topup_requests(user_id,php_amount,diamonds,reference,proof_data_url) VALUES($1,$2,$3,$4,$5)",
+      [req.user.id, php, diamonds, reference, proof]
     );
-    res.status(202).json({ status: "pending", reference, php, diamonds, message: "Payment submitted. Diamonds will be credited only after an Admin approves it." });
-  } catch (e) {
-    if (e.code === "23505") {
-      if (String(e.constraint || "").includes("idem")) {
-        const prior = await pool.query("SELECT reference,php_amount,diamonds,status FROM topup_requests WHERE user_id=$1 AND idempotency_key=$2", [req.user.id, idem]);
-        if (prior.rows[0]) return res.status(200).json({ status: prior.rows[0].status, reference: prior.rows[0].reference, php: prior.rows[0].php_amount, diamonds: prior.rows[0].diamonds, message: "This payment was already submitted." });
-      }
-      return res.status(409).json({ error: "This payment screenshot has already been submitted." });
-    }
-    console.error(e); res.status(500).json({ error: "Could not submit the payment." });
-  }
+    res.status(202).json({ status: "pending", reference, php, diamonds, message: "Payment proof submitted. Diamonds will be credited only after Admin verifies the payment." });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Could not create top-up request." }); }
 });
 app.post("/api/economy/purchase", auth, async (req, res) => {
   const key = String(req.body.key || "");
@@ -591,10 +537,7 @@ app.post("/api/economy/equip", auth, async (req, res) => {
   }
   if (!item) return res.status(400).json({ error: "Unknown cosmetic." });
   try {
-    // Owner/Admin accounts have authorized free access to Exclusive Deals; the role is read from the database here.
-    const roleRow = await pool.query("SELECT is_admin FROM users WHERE id=$1", [req.user.id]);
-    const adminFree = roleRow.rows[0]?.is_admin === true && item.deal === true && item.reward !== true;
-    const own = (item.price === 0 || adminFree) ? true : (await pool.query("SELECT 1 FROM cosmetic_purchases WHERE user_id=$1 AND cosmetic_key=$2", [req.user.id,key])).rowCount > 0;
+    const own = item.price === 0 ? true : (await pool.query("SELECT 1 FROM cosmetic_purchases WHERE user_id=$1 AND cosmetic_key=$2", [req.user.id,key])).rowCount > 0;
     if (!own) return res.status(403).json({ error: "Purchase this cosmetic first." });
     const column = item.type === "avatar" ? "avatar_key" : "board_key";
     const result = await pool.query(`UPDATE users SET ${column}=$1 WHERE id=$2 RETURNING diamonds,avatar_key,board_key`, [key,req.user.id]);
@@ -842,7 +785,6 @@ app.post("/api/admin/tournament/control", adminAuth, async (req,res) => {
     const value=action==="start"?{status:"running",startedAt:new Date().toISOString()}:{status:"ended",endedAt:new Date().toISOString()};
     await pool.query(`INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`,["tournament_status",JSON.stringify(value)]);
     io.emit("tournament-state",value);
-    auditLog(req.admin,`tournament.${action}`,"tournament",{});
     res.json({success:true,...value});
   } catch(e) { res.status(500).json({error:"Could not change tournament status."}); }
 });
@@ -889,8 +831,7 @@ app.post("/api/admin/tournament/result", adminAuth, async (req,res) => {
     if(Number(match.round)===3){
       await c.query("INSERT INTO cosmetic_purchases(user_id,cosmetic_key) SELECT cm.user_id,v.cosmetic_key FROM clan_members cm CROSS JOIN (VALUES('avatar_tournament_laurel'),('board_tournament_slate')) AS v(cosmetic_key) WHERE cm.clan_id=$1 ON CONFLICT DO NOTHING",[winnerId]);
     }
-    await c.query("COMMIT"); auditLog(req.admin,"tournament.result",`match:${req.body.matchId??""}`,{winnerClanId:winnerId});
-    res.json({success:true,winnerClanId:winnerId,championRewardsGranted:Number(match.round)===3});
+    await c.query("COMMIT"); res.json({success:true,winnerClanId:winnerId,championRewardsGranted:Number(match.round)===3});
   } catch(e){await c.query("ROLLBACK");res.status(400).json({error:e.message});}
   finally{c.release();}
 });
@@ -904,59 +845,9 @@ function getUser(socket) {
   return socketUsers.get(socket.id);
 }
 
-function socketUserFrom(u, ratingRows) {
-  const ratings = {};
-  for (const c of ELO.CATEGORIES) ratings[c] = ELO.DEFAULT_RATING;
-  for (const r of ratingRows || []) ratings[r.category] = r.rating;
-  return { ...publicUser({ ...u, ratings: undefined }), rating: ratings.rapid, ratings, isAdmin: u.is_admin === true, boardKey: u.board_key || "classic" };
-}
-
-function socketIdsOf(userId) {
-  const ids = [];
-  for (const [sid, u] of socketUsers) if (String(u.id) === String(userId)) ids.push(sid);
-  return ids;
-}
-
-function presenceOf(userId) {
-  const sids = socketIdsOf(userId);
-  if (!sids.length) return { online: false, activity: null };
-  for (const room of rooms.values()) {
-    if (room.started && !room.finished && room.players.some(p => String(p.user.id) === String(userId))) {
-      return { online: true, activity: `Playing ${ELO.TIME_CONTROLS[room.category].label}`, roomCode: room.allowSpectators === false ? null : room.code };
-    }
-  }
-  if (waiting.some(w => String(w.user.id) === String(userId))) return { online: true, activity: "In matchmaking" };
-  return { online: true, activity: "Online" };
-}
-
-function liveStats() {
-  const online = new Set([...socketUsers.values()].map(u => String(u.id))).size;
-  let live = 0, spectators = 0;
-  for (const r of rooms.values()) if (r.started && !r.finished) { live++; spectators += r.spectators.size; }
-  return { online, liveGames: live, spectators, queue: waiting.length };
-}
-
-function disconnectUser(userId) {
-  for (const sid of socketIdsOf(userId)) io.sockets.sockets.get(sid)?.disconnect(true);
-}
-
-async function refreshSocketUser(userId) {
-  try {
-    const [u, rr] = await Promise.all([
-      pool.query("SELECT * FROM users WHERE id=$1", [userId]),
-      pool.query("SELECT category,rating FROM user_ratings WHERE user_id=$1", [userId])
-    ]);
-    if (!u.rows[0]) return;
-    for (const sid of socketIdsOf(userId)) {
-      const existing = socketUsers.get(sid);
-      Object.assign(existing, socketUserFrom(u.rows[0], rr.rows));
-      io.to(sid).emit("account-updated", { role: existing.role });
-    }
-  } catch (e) { console.error("refreshSocketUser:", e.message); }
-}
-
-function touchLastSeen(userId) {
-  pool.query("UPDATE users SET last_seen_at=NOW() WHERE id=$1", [userId]).catch(() => {});
+function eloDelta(a, b, scoreA, K = 24) {
+  const expected = 1 / (1 + Math.pow(10, (b - a) / 400));
+  return Math.round(K * (scoreA - expected));
 }
 
 function makeCode() {
@@ -964,93 +855,15 @@ function makeCode() {
 }
 
 function newRoom(code, extra = {}) {
-  const category = ELO.normalizeCategory(extra.category);
-  const room = {
+  return {
     code,
     players: [],
     moves: [],
     chess: new Chess(),
     started: false,
     finished: false,
-    allowSpectators: true,
-    spectators: new Map(),
-    chatLog: [],
-    moveTimes: { white: [], black: [] },
-    lastMoveAt: null,
-    ...extra,
-    category
+    ...extra
   };
-  room.clock = Clock.createClock(ELO.TIME_CONTROLS[category]);
-  return room;
-}
-
-// Does `color` still have any way to checkmate? (Used when the opponent's flag falls.)
-function hasMatingMaterial(chess, color) {
-  let minors = 0, other = 0, opponentNonKing = 0;
-  for (const row of chess.board()) for (const sq of row) {
-    if (!sq || sq.type === "k") continue;
-    if (sq.color === color[0]) {
-      if (sq.type === "p" || sq.type === "r" || sq.type === "q") return true;
-      minors++;
-    } else other++;
-  }
-  opponentNonKing = other;
-  if (minors >= 2) return true;
-  return minors === 1 && opponentNonKing > 0;
-}
-
-function startRoomClock(room) {
-  Clock.start(room.clock);
-  room.lastMoveAt = Date.now();
-  scheduleFlag(room);
-}
-
-function scheduleFlag(room) {
-  clearTimeout(room.flagTimer);
-  if (room.finished || !room.clock.running) return;
-  const ms = Math.max(0, room.clock.remaining[room.clock.turn] - (Date.now() - room.clock.lastTick));
-  room.flagTimer = setTimeout(() => {
-    if (room.finished) return;
-    const loser = Clock.charge(room.clock);
-    if (!loser) return scheduleFlag(room);
-    flagLoss(room, loser);
-  }, ms + 25);
-}
-
-function flagLoss(room, loser) {
-  const winner = loser === "white" ? "black" : "white";
-  room.clock.remaining[loser] = 0;
-  if (!hasMatingMaterial(room.chess, winner)) return finishRoom(room, "draw", "insufficient material");
-  return finishRoom(room, winner, "timeout");
-}
-
-function emitRoom(room, event, payload) {
-  io.to(room.code).emit(event, payload);
-  io.to("spec:" + room.code).emit(event, payload);
-}
-
-function spectatorList(room) {
-  return [...room.spectators.values()].map(s => ({ username: s.username, role: s.role }));
-}
-
-function pushSpectators(room) {
-  emitRoom(room, "spectators-update", { count: room.spectators.size, list: spectatorList(room) });
-}
-
-function liveGames() {
-  return [...rooms.values()]
-    .filter(r => r.started && !r.finished && r.allowSpectators !== false && r.players.length === 2)
-    .slice(0, 50)
-    .map(r => ({ code: r.code, category: r.category, ranked: !!r.ranked, plies: r.moves.length, spectators: r.spectators.size, players: playersPayload(r) }));
-}
-
-function stopSpectating(socket) {
-  const code = socket.data.spectating;
-  if (!code) return;
-  socket.data.spectating = null;
-  socket.leave("spec:" + code);
-  const room = rooms.get(code);
-  if (room && room.spectators.delete(socket.id)) pushSpectators(room);
 }
 
 function playerOf(room, socketId) {
@@ -1112,25 +925,15 @@ function matedKingSquare(chess) {
   return null;
 }
 
-// Identity data comes from the server's own account records (role from users.is_admin) and the
-// rating for THIS room's category, so a Rapid rating is never shown in a Blitz game.
-function identityOf(room, p) {
-  const u = p.user;
-  return {
-    username: u.username,
-    role: roleOfUser(u.username, u.isAdmin === true) || "PLAYER",
-    isAdmin: u.isAdmin === true,
-    avatar: u.avatar || "avatar_knight",
-    board: u.boardKey || "classic",
-    color: p.color,
-    category: room.category,
-    rating: u.ratings?.[room.category] ?? ELO.DEFAULT_RATING,
-    online: !p.offline
-  };
-}
-
 function playersPayload(room) {
-  return room.players.map(p => identityOf(room, p));
+  return room.players.map(p => ({
+    username: p.user.username,
+    rating: p.user.rating,
+    color: p.color,
+    isAdmin: p.user.isAdmin === true,
+    role: roleOfUser(p.user.username, p.user.isAdmin === true),
+    avatar: p.user.avatar || "avatar_knight"
+  }));
 }
 
 function syncPayload(room) {
@@ -1139,11 +942,6 @@ function syncPayload(room) {
     fen: room.chess.fen(),
     moves: room.moves,
     ranked: !!room.ranked,
-    category: room.category,
-    timeControl: ELO.TIME_CONTROLS[room.category],
-    clock: Clock.snapshot(room.clock),
-    allowSpectators: room.allowSpectators !== false,
-    spectators: { count: room.spectators.size, list: spectatorList(room) },
     players: playersPayload(room),
     boardTheme: sharedBoardTheme(room)
   };
@@ -1160,9 +958,7 @@ function resultOfPosition(chess) {
   return null;
 }
 
-// Stores the result, updates per-category ELO for valid rated games and tells everybody in the room.
-// Rating changes happen in ONE database transaction, once per game (room.finished + finish_id +
-// the unique rating_history(match_id,user_id) index), and never for unfinished or too-short games.
+// Stores the result, updates ELO for ranked games and tells everybody in the room.
 
 async function finishRoom(room, result, reason) {
   if (room.finished || room.players.length < 2) return;
@@ -1172,89 +968,104 @@ async function finishRoom(room, result, reason) {
   if (!white || !black) return;
 
   room.finished = true;
-  clearTimeout(room.flagTimer);
-  Clock.charge(room.clock);
-  room.clock.running = false;
 
-  const category = room.category;
-  const plies = room.moves.length;
-  const rated = ELO.isRatableFinish({ ranked: !!room.ranked, reason, plies });
-  const finishId = crypto.randomUUID();
+  let dw = 0;
+  let dbb = 0;
+  let freshW;
+  let freshB;
 
-  let dw = 0, dbb = 0, freshW, freshB, matchId = null;
-  let before = {}, after = {};
   let client;
 
   try {
     client = await pool.connect();
     await client.query("BEGIN");
 
-    const ids = [white.user.id, black.user.id].sort((a, b) => Number(a) - Number(b));
-    const locked = await client.query("SELECT * FROM users WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE", [ids]);
-    const wu = locked.rows.find(r => String(r.id) === String(white.user.id));
-    const bu = locked.rows.find(r => String(r.id) === String(black.user.id));
+    const wResult = await client.query(
+      "SELECT * FROM users WHERE id=$1 FOR UPDATE",
+      [white.user.id]
+    );
+    const bResult = await client.query(
+      "SELECT * FROM users WHERE id=$1 FOR UPDATE",
+      [black.user.id]
+    );
+
+    const wu = wResult.rows[0];
+    const bu = bResult.rows[0];
+
     if (!wu || !bu) {
       await client.query("ROLLBACK");
       room.finished = false;
       return;
     }
 
-    await client.query(
-      "INSERT INTO user_ratings(user_id,category,rating,highest_rating) SELECT id,$2,rating,highest_rating FROM users WHERE id = ANY($1::bigint[]) ON CONFLICT DO NOTHING",
-      [ids, category]
-    );
-    const rr = await client.query("SELECT * FROM user_ratings WHERE user_id = ANY($1::bigint[]) AND category=$2 FOR UPDATE", [ids, category]);
-    const rw = rr.rows.find(r => String(r.user_id) === String(wu.id));
-    const rb = rr.rows.find(r => String(r.user_id) === String(bu.id));
+    if (room.ranked) {
+      const score = result === "draw" ? 0.5 : result === "white" ? 1 : 0;
+      dw = eloDelta(wu.rating, bu.rating, score);
+      dbb = eloDelta(bu.rating, wu.rating, 1 - score);
 
-    if (rated) {
-      const d = ELO.computeMatch({ rating: rw.rating, games: rw.games }, { rating: rb.rating, games: rb.games }, result);
-      dw = d.whiteDelta;
-      dbb = d.blackDelta;
-    }
-    before = { white: rw.rating, black: rb.rating };
-    after = { white: rw.rating + dw, black: rb.rating + dbb };
+      const updatedW = await client.query(`
+        UPDATE users
+        SET rating=GREATEST(0,rating+$1),
+            highest_rating=GREATEST(highest_rating,GREATEST(0,rating+$1)),
+            wins=wins+$2,
+            losses=losses+$3,
+            draws=draws+$4
+        WHERE id=$5
+        RETURNING *
+      `, [
+        dw,
+        result === "white" ? 1 : 0,
+        result === "black" ? 1 : 0,
+        result === "draw" ? 1 : 0,
+        wu.id
+      ]);
 
-    const m = await client.query(`
-      INSERT INTO matches(white_id,black_id,result,mode,white_rating_change,black_rating_change,
-                          category,reason,ranked,plies,pgn,finish_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id
-    `, [wu.id, bu.id, result, room.ranked ? "ranked" : "friends", dw, dbb, category, reason, !!room.ranked, plies, room.chess.pgn(), finishId]);
-    matchId = m.rows[0].id;
+      const updatedB = await client.query(`
+        UPDATE users
+        SET rating=GREATEST(0,rating+$1),
+            highest_rating=GREATEST(highest_rating,GREATEST(0,rating+$1)),
+            wins=wins+$2,
+            losses=losses+$3,
+            draws=draws+$4
+        WHERE id=$5
+        RETURNING *
+      `, [
+        dbb,
+        result === "black" ? 1 : 0,
+        result === "white" ? 1 : 0,
+        result === "draw" ? 1 : 0,
+        bu.id
+      ]);
 
-    if (rated) {
-      const sides = [
-        { u: wu, row: rw, next: after.white, delta: dw, w: result === "white" ? 1 : 0, l: result === "black" ? 1 : 0 },
-        { u: bu, row: rb, next: after.black, delta: dbb, w: result === "black" ? 1 : 0, l: result === "white" ? 1 : 0 }
-      ];
-      const draw = result === "draw" ? 1 : 0;
-      for (const s of sides) {
-        await client.query(`
-          UPDATE user_ratings SET rating=$1, highest_rating=GREATEST(highest_rating,$1), games=games+1,
-                 wins=wins+$2, losses=losses+$3, draws=draws+$4, updated_at=NOW()
-          WHERE user_id=$5 AND category=$6
-        `, [s.next, s.w, s.l, draw, s.u.id, category]);
-        // users.rating mirrors the Rapid rating so existing leaderboard/clan/tournament code keeps working.
-        await client.query(`
-          UPDATE users SET wins=wins+$1, losses=losses+$2, draws=draws+$3,
-                 rating=CASE WHEN $4::text='rapid' THEN $5::int ELSE rating END,
-                 highest_rating=CASE WHEN $4::text='rapid' THEN GREATEST(highest_rating,$5::int) ELSE highest_rating END
-          WHERE id=$6
-        `, [s.w, s.l, draw, category, s.next, s.u.id]);
-        await client.query(
-          "INSERT INTO rating_history(user_id,match_id,category,rating_before,rating_after,delta) VALUES($1,$2,$3,$4,$5,$6)",
-          [s.u.id, matchId, category, s.row.rating, s.next, s.delta]
-        );
-      }
+      freshW = updatedW.rows[0];
+      freshB = updatedB.rows[0];
+    } else {
+      freshW = wu;
+      freshB = bu;
     }
 
-    freshW = (await client.query("SELECT * FROM users WHERE id=$1", [wu.id])).rows[0];
-    freshB = (await client.query("SELECT * FROM users WHERE id=$1", [bu.id])).rows[0];
+    await client.query(`
+      INSERT INTO matches(
+        white_id,black_id,result,mode,
+        white_rating_change,black_rating_change
+      ) VALUES($1,$2,$3,$4,$5,$6)
+    `, [
+      wu.id,
+      bu.id,
+      result,
+      room.ranked ? "ranked" : "friends",
+      dw,
+      dbb
+    ]);
+
     await client.query("COMMIT");
   } catch (error) {
     if (client) {
-      try { await client.query("ROLLBACK"); } catch {}
+      try {
+        await client.query("ROLLBACK");
+      } catch {}
     }
+
     room.finished = false;
     console.error("Game result database error:", error.message);
     return;
@@ -1262,25 +1073,15 @@ async function finishRoom(room, result, reason) {
     if (client) client.release();
   }
 
-  // Keep in-memory socket accounts in sync so the next game shows the new rating.
-  for (const p of room.players) {
-    const su = socketUsers.get(p.id);
-    if (su && rated) {
-      su.ratings = { ...su.ratings, [category]: p.color === "white" ? after.white : after.black };
-      su.rating = su.ratings.rapid;
-    }
-  }
-
-  const publicW = { ...publicUser(freshW), rating: after.white };
-  const publicB = { ...publicUser(freshB), rating: after.black };
+  const publicW = publicUser(freshW);
+  const publicB = publicUser(freshB);
   const changes = { white: dw, black: dbb };
 
   // finishRoom() runs at most once per room (room.finished), so finishId is unique per game and lets
   // clients ignore a repeated game-over for the same game.
-  emitRoom(room, "game-over", {
-    code: room.code, finishId, finishedAt: Date.now(), result, reason, ranked: !!room.ranked, rated, category, matchId,
-    white: publicW, black: publicB, changes, ratings: { before, after },
-    players: playersPayload(room),
+  io.to(room.code).emit("game-over", {
+    code: room.code, finishId: crypto.randomUUID(), finishedAt: Date.now(), result, reason, ranked: !!room.ranked,
+    white: publicW, black: publicB, changes,
     boardTheme: sharedBoardTheme(room),
     adminColors: [
       publicW.isAdmin === true ? "white" : null,
@@ -1290,22 +1091,19 @@ async function finishRoom(room, result, reason) {
   });
 
   if (room.ranked) {
-    io.to(room.code).emit("ranked-result", { result, white: publicW, black: publicB, changes, category, rated });
+    io.to(room.code).emit("ranked-result", {
+      result, white: publicW, black: publicB, changes
+    });
   }
 
-  recordAntiCheat(room, matchId).catch(e => console.error("Anti-cheat check:", e.message));
-}
-
-// Heuristic only: sustained sub-half-second moves in a long Rapid/Blitz game is a lead for Admin review, never a penalty.
-async function recordAntiCheat(room, matchId) {
-  if (!room.ranked || room.category === "bullet") return;
   for (const p of room.players) {
-    const times = room.moveTimes[p.color];
-    if (times.length < 14) continue;
-    const avg = times.reduce((a, b) => a + b, 0) / times.length;
-    if (avg < 500) {
-      await pool.query("INSERT INTO anti_cheat_flags(user_id,match_id,kind,detail) VALUES($1,$2,'fast-moves',$3::jsonb)",
-        [p.user.id, matchId, JSON.stringify({ category: room.category, moves: times.length, averageMs: Math.round(avg) })]);
+    const socketUser = socketUsers.get(p.id);
+    if (socketUser) {
+      socketUsers.set(p.id, {
+        ...(p.color === "white" ? publicW : publicB),
+        isAdmin: socketUser.isAdmin === true,
+        boardKey: socketUser.boardKey || "classic"
+      });
     }
   }
 }
@@ -1322,9 +1120,6 @@ function removePlayer(room, player) {
   if (!room.players.length) rooms.delete(room.code);
 }
 
-const inviteLimiter = require("./server/rateLimit").createLimiter({ windowMs: 60_000, max: 10 });
-const queueLimiter = require("./server/rateLimit").createLimiter({ windowMs: 10_000, max: 6 });
-
 io.on("connection", socket => {
   socket.on("authenticate", async (token, callback) => {
     const reply = data => {
@@ -1339,10 +1134,10 @@ io.on("connection", socket => {
       }
 
       const payload = jwt.verify(token, SECRET);
-      const [result, ratingRows] = await Promise.all([
-        pool.query("SELECT * FROM users WHERE id=$1", [payload.id]),
-        pool.query("SELECT category,rating FROM user_ratings WHERE user_id=$1", [payload.id])
-      ]);
+      const result = await pool.query(
+        "SELECT * FROM users WHERE id=$1",
+        [payload.id]
+      );
       const u = result.rows[0];
 
       if (!u) {
@@ -1350,15 +1145,13 @@ io.on("connection", socket => {
         reply({ ok: false, error: "Account not found. Please log in again." });
         return;
       }
-      if (u.banned_at) {
-        socketUsers.delete(socket.id);
-        reply({ ok: false, error: "This account has been suspended." });
-        return;
-      }
 
-      const safeUser = socketUserFrom(u, ratingRows.rows);
-      socketUsers.set(socket.id, safeUser);
-      touchLastSeen(u.id);
+      const safeUser = publicUser(u);
+      socketUsers.set(socket.id, {
+        ...safeUser,
+        isAdmin: u.is_admin === true,
+        boardKey: u.board_key || "classic"
+      });
       reply({ ok: true, user: safeUser });
 
       // Resume a game that was interrupted by a dropped connection.
@@ -1381,19 +1174,19 @@ io.on("connection", socket => {
     }
   });
 
-  socket.on("create-room", opts => {
+  socket.on("create-room", () => {
     const u = getUser(socket);
     if (!u) return socket.emit("notice", "Log in first to create a room.");
 
     let code = makeCode();
     while (rooms.has(code)) code = makeCode();
 
-    const room = newRoom(code, { category: opts?.category, allowSpectators: opts?.allowSpectators !== false });
+    const room = newRoom(code);
     room.players.push({ id: socket.id, user: u, color: "white" });
     rooms.set(code, room);
 
     socket.join(code);
-    socket.emit("room-created", { code, color: "white", category: room.category, timeControl: ELO.TIME_CONTROLS[room.category] });
+    socket.emit("room-created", { code, color: "white" });
   });
 
   socket.on("join-room", code => {
@@ -1407,16 +1200,16 @@ io.on("connection", socket => {
     if (room.players.some(p => p.user.id === u.id)) {
       return socket.emit("notice", "You cannot join your own room from the same account.");
     }
-    if (room.inviteFor && Date.now() < room.inviteExpiresAt && String(room.inviteFor) !== String(u.id)) {
-      return socket.emit("notice", "This room is reserved for an invited friend.");
-    }
 
     room.players.push({ id: socket.id, user: u, color: "black" });
     socket.join(code);
     room.started = true;
-    startRoomClock(room);
 
-    io.to(code).emit("room-ready", { ...syncPayload(room), players: playersPayload(room) });
+    io.to(code).emit("room-ready", {
+      code,
+      players: playersPayload(room),
+      boardTheme: sharedBoardTheme(room)
+    });
   });
 
   socket.on("room-move", data => {
@@ -1429,10 +1222,6 @@ io.on("connection", socket => {
       return socket.emit("move-rejected", syncPayload(room));
     }
 
-    // The server clock decides: a move made after the flag fell is not accepted.
-    const flagged = Clock.charge(room.clock);
-    if (flagged) return flagLoss(room, flagged);
-
     let made;
     try {
       made = room.chess.move({
@@ -1444,22 +1233,12 @@ io.on("connection", socket => {
       return socket.emit("move-rejected", syncPayload(room));
     }
 
-    const now = Date.now();
-    room.moveTimes[p.color].push(now - (room.lastMoveAt || now));
-    room.lastMoveAt = now;
-
     const move = { from: made.from, to: made.to, promotion: made.promotion };
     room.moves.push(move);
-    Clock.press(room.clock, p.color, now);
-    const clock = Clock.snapshot(room.clock);
-
-    socket.to(room.code).emit("opponent-move", { ...move, san: made.san, clock });
-    socket.emit("clock-sync", clock);
-    io.to("spec:" + room.code).emit("spectate-move", { move: { ...move, san: made.san }, fen: room.chess.fen(), plies: room.moves.length, clock });
+    socket.to(room.code).emit("opponent-move", { ...move, san: made.san });
 
     const end = resultOfPosition(room.chess);
-    if (end) return finishRoom(room, end.result, end.reason);
-    scheduleFlag(room);
+    if (end) finishRoom(room, end.result, end.reason);
   });
 
   socket.on("resign", code => {
@@ -1480,11 +1259,9 @@ io.on("connection", socket => {
     if (room.players.length) io.to(room.code).emit("opponent-left");
   });
 
-  socket.on("ranked-queue", opts => {
+  socket.on("ranked-queue", () => {
     const u = getUser(socket);
     if (!u) return socket.emit("notice", "Log in first to play ranked.");
-    if (!queueLimiter(`s${socket.id}`)) return socket.emit("notice", "Slow down a little.");
-    const category = ELO.normalizeCategory(opts?.category);
     // Remove queue entries whose sockets have already disconnected.
     for (let i = waiting.length - 1; i >= 0; i--) {
       if (!io.sockets.sockets.has(waiting[i].id)) waiting.splice(i, 1);
@@ -1492,33 +1269,34 @@ io.on("connection", socket => {
 
     if (waiting.some(x => x.id === socket.id || x.user.id === u.id)) return;
 
-    // Players are matched on the rating of the SELECTED category only.
-    const mine = u.ratings?.[category] ?? ELO.DEFAULT_RATING;
     const idx = waiting.findIndex(
-      x => x.category === category && x.user.id !== u.id && Math.abs((x.user.ratings?.[category] ?? ELO.DEFAULT_RATING) - mine) <= 300
+      x => x.user.id !== u.id && Math.abs(x.user.rating - u.rating) <= 300
     );
 
     if (idx < 0) {
-      waiting.push({ id: socket.id, user: u, category });
-      socket.emit("queue-status", `Searching for a ${ELO.TIME_CONTROLS[category].label} opponent…`);
+      waiting.push({ id: socket.id, user: u });
+      socket.emit("queue-status", "Searching for an opponent…");
       return;
     }
 
     const opponent = waiting.splice(idx, 1)[0];
     const code = "R" + makeCode();
 
-    const room = newRoom(code, { started: true, ranked: true, category });
+    const room = newRoom(code, { started: true, ranked: true });
     room.players.push(
       { id: opponent.id, user: opponent.user, color: "white" },
       { id: socket.id, user: u, color: "black" }
     );
     rooms.set(code, room);
-    startRoomClock(room);
 
     io.sockets.sockets.get(opponent.id)?.join(code);
     socket.join(code);
 
-    io.to(code).emit("ranked-matched", { ...syncPayload(room), players: playersPayload(room) });
+    io.to(code).emit("ranked-matched", {
+      code,
+      players: playersPayload(room),
+      boardTheme: sharedBoardTheme(room)
+    });
   });
 
   socket.on("cancel-queue", () => {
@@ -1536,122 +1314,11 @@ io.on("connection", socket => {
     if (data.result === loserResult) resign(room, socket.id);
   });
 
-  // ------------------------------------------------------------- friends: match invitations
-  socket.on("invite-friend", async (opts, callback) => {
-    const reply = d => { if (typeof callback === "function") callback(d); };
-    const u = getUser(socket);
-    if (!u) return reply({ ok: false, error: "Log in first." });
-    if (!inviteLimiter(`u${u.id}`)) return reply({ ok: false, error: "Too many invitations. Wait a moment." });
-    try {
-      const t = await pool.query("SELECT id,username FROM users WHERE LOWER(username)=LOWER($1) AND banned_at IS NULL", [String(opts?.username || "").trim()]);
-      const target = t.rows[0];
-      if (!target) return reply({ ok: false, error: "Player not found." });
-      const [lo, hi] = V410.pairOf(u.id, target.id);
-      const f = await pool.query("SELECT 1 FROM friendships WHERE user_low=$1 AND user_high=$2 AND status='accepted'", [lo, hi]);
-      if (!f.rowCount) return reply({ ok: false, error: "You can only invite accepted friends." });
-      const sids = socketIdsOf(target.id);
-      if (!sids.length) return reply({ ok: false, error: `${target.username} is offline.` });
-
-      let room = [...rooms.values()].find(r => !r.started && !r.finished && r.players.length === 1 && r.players[0].id === socket.id);
-      if (!room) {
-        let code = makeCode();
-        while (rooms.has(code)) code = makeCode();
-        room = newRoom(code, { category: opts?.category, allowSpectators: opts?.allowSpectators !== false });
-        room.players.push({ id: socket.id, user: u, color: "white" });
-        rooms.set(code, room);
-        socket.join(code);
-        socket.emit("room-created", { code, color: "white", category: room.category, timeControl: ELO.TIME_CONTROLS[room.category] });
-      }
-      room.inviteFor = target.id;
-      room.inviteExpiresAt = Date.now() + 120_000;
-      for (const sid of sids) {
-        io.to(sid).emit("friend-invite", {
-          code: room.code, from: u.username, role: roleOfUser(u.username, u.isAdmin === true) || "PLAYER",
-          category: room.category, timeControl: ELO.TIME_CONTROLS[room.category], expiresAt: room.inviteExpiresAt
-        });
-      }
-      reply({ ok: true, code: room.code, expiresAt: room.inviteExpiresAt });
-    } catch (e) {
-      console.error("invite-friend:", e.message);
-      reply({ ok: false, error: "Could not send the invitation." });
-    }
-  });
-
-  // ------------------------------------------------------------- spectators
-  socket.on("list-live", callback => {
-    if (typeof callback === "function") callback({ games: liveGames() });
-  });
-
-  socket.on("spectate", (code, callback) => {
-    const reply = d => { if (typeof callback === "function") callback(d); };
-    const u = getUser(socket);
-    if (!u) return reply({ ok: false, error: "Log in to spectate." });
-    const room = rooms.get(String(code || "").trim().toUpperCase());
-    if (!room || !room.started || room.finished) return reply({ ok: false, error: "That match is not live." });
-    if (room.allowSpectators === false) return reply({ ok: false, error: "The players have disabled spectators." });
-    if (room.players.some(p => String(p.user.id) === String(u.id))) return reply({ ok: false, error: "You are playing in this match." });
-    if (room.spectators.size >= 100 && !room.spectators.has(socket.id)) return reply({ ok: false, error: "This match has reached its spectator limit." });
-
-    stopSpectating(socket);
-    room.spectators.set(socket.id, { id: u.id, username: u.username, role: roleOfUser(u.username, u.isAdmin === true) || "PLAYER", mutedUntil: 0, lastChatAt: 0 });
-    socket.join("spec:" + room.code);
-    socket.data.spectating = room.code;
-    reply({ ok: true, sync: { ...syncPayload(room), chat: room.chatLog.slice(-30) } });
-    pushSpectators(room);
-  });
-
-  socket.on("stop-spectating", () => stopSpectating(socket));
-
-  socket.on("spectator-chat", (data, callback) => {
-    const reply = d => { if (typeof callback === "function") callback(d); };
-    const room = rooms.get(socket.data.spectating || "");
-    const s = room?.spectators.get(socket.id);
-    if (!room || !s) return reply({ ok: false, error: "You are not spectating." });
-    const now = Date.now();
-    if (now < s.mutedUntil) return reply({ ok: false, error: "You are muted in this chat." });
-    if (now - s.lastChatAt < 1500) return reply({ ok: false, error: "You are sending messages too quickly." });
-    const m = moderateChat(data?.text);
-    if (m.error) return reply({ ok: false, error: m.error });
-    s.lastChatAt = now;
-    const msg = { from: s.username, role: s.role, text: m.value, at: now };
-    room.chatLog.push(msg);
-    if (room.chatLog.length > 50) room.chatLog.shift();
-    // Chat goes to spectators only, so nobody can feed advice to the players mid-game.
-    io.to("spec:" + room.code).emit("spectator-chat", msg);
-    reply({ ok: true });
-  });
-
-  // Players in the match, and Admin/Owner accounts, can mute or remove a spectator.
-  socket.on("spectator-moderate", (data, callback) => {
-    const reply = d => { if (typeof callback === "function") callback(d); };
-    const u = getUser(socket);
-    const room = rooms.get(String(data?.code || "").toUpperCase());
-    if (!u || !room) return reply({ ok: false, error: "Match not found." });
-    const isPlayer = room.players.some(p => p.id === socket.id);
-    if (!isPlayer && u.isAdmin !== true) return reply({ ok: false, error: "Not allowed." });
-    const entry = [...room.spectators.entries()].find(([, s]) => s.username.toLowerCase() === String(data?.username || "").toLowerCase());
-    if (!entry) return reply({ ok: false, error: "Spectator not found." });
-    const [sid, s] = entry;
-    if (s.role !== "PLAYER" && !(u.isAdmin === true && roleOfUser(u.username, true) === "OWNER")) return reply({ ok: false, error: "Admin and Owner spectators can only be moderated by the Owner." });
-    if (data?.action === "kick") {
-      io.sockets.sockets.get(sid)?.emit("spectate-ended", { reason: "removed" });
-      const sock = io.sockets.sockets.get(sid);
-      if (sock) stopSpectating(sock);
-    } else {
-      s.mutedUntil = Date.now() + 10 * 60_000;
-      io.to(sid).emit("notice", "You were muted in spectator chat for 10 minutes.");
-    }
-    reply({ ok: true });
-  });
-
   socket.on("disconnect", () => {
     const i = waiting.findIndex(x => x.id === socket.id);
     if (i >= 0) waiting.splice(i, 1);
 
-    stopSpectating(socket);
-    const leaving = socketUsers.get(socket.id);
     socketUsers.delete(socket.id);
-    if (leaving) touchLastSeen(leaving.id);
 
     for (const room of [...rooms.values()]) {
       const p = playerOf(room, socket.id);
@@ -1675,21 +1342,8 @@ io.on("connection", socket => {
   });
 });
 
-v410api = V410.register({
-  app, io, pool, auth, adminAuth, roleOfUser, presenceOf, liveStats, socketIdsOf,
-  disconnectUser, refreshSocketUser, version: APP_VERSION, startedAt: STARTED_AT,
-  setBanned: (id, banned) => (banned ? bannedIds.add(String(id)) : bannedIds.delete(String(id)))
-});
-
 initDb()
   .then(() => initAdminSettings())
-  .then(() => runMigrations(pool))
-  .then(async ran => {
-    if (ran.length) console.log(`Applied migrations: ${ran.join(", ")}`);
-    await V410.seedReleases(pool);
-    const banned = await pool.query("SELECT id FROM users WHERE banned_at IS NOT NULL");
-    for (const r of banned.rows) bannedIds.add(String(r.id));
-  })
   .then(() => {
 app.use("/api", (req, res) => res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` }));
 

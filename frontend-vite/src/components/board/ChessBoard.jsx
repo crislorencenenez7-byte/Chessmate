@@ -5,8 +5,6 @@ import { classifyMove, CLASSES, whiteScore } from '../../engine/classify.js'
 import { checkmateBurst, lightningStrike, resolveFx } from '../effects/legacy-themes.js'
 import { playThemeMate } from '../effects/legacy-mate-fx.js'
 import { playAdminFinale } from '../effects/admin-royal-fx.js'
-import PlayerPanel from './PlayerPanel.jsx'
-import { CATEGORY_LABEL } from '../../utils/identity.js'
 import './chess-board.css'
 
 const FILES = 'abcdefgh'
@@ -29,7 +27,7 @@ const BOT_PROFILES = [
   { id:'stockfish', name:'Stockfish 19 Lite', rating:'3000+', level:4, avatar:'stockfish' },
 ]
 
-export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null, alwaysShowBrilliantMove=false, prefs=null, setPref=null }) {
+export default function ChessBoard({ mode='local', user, onExit, initialTheme='classic', online=null, alwaysShowBrilliantMove=false }) {
   const [game, setGame] = useState(() => new Chess())
   const [fen, setFen] = useState(() => game.fen())
   const [selected, setSelected] = useState('')
@@ -40,21 +38,20 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   const [theme, setTheme] = useState(()=>initialTheme || 'classic')
   const [moveBadge,setMoveBadge] = useState(null)
   const [aiReady,setAiReady]=useState(mode!=='ai')
-  const [bot, setBot] = useState(()=>BOT_PROFILES.find(b=>b.id===prefs?.botId)||BOT_PROFILES[4])
-  const [level, setLevel] = useState(()=>Number.isInteger(prefs?.aiLevel)?prefs.aiLevel:3)
+  const [bot, setBot] = useState(BOT_PROFILES[4])
+  const [level, setLevel] = useState(3)
   const [engineState, setEngineState] = useState('idle')
   const [thinking, setThinking] = useState(false)
-  const [premove, setPremove] = useState(()=>prefs?.premove===true)
+  const [premove, setPremove] = useState(false)
   const [premoveDraft,setPremoveDraft]=useState(null)
   const [analysisLines,setAnalysisLines]=useState([])
   const [reviewResults,setReviewResults]=useState([])
   const [reviewBusy,setReviewBusy]=useState(false)
-  const [coachVoice,setCoachVoice]=useState(()=>prefs?.coachVoice===true)
+  const [coachVoice,setCoachVoice]=useState(false)
   const [adminHint,setAdminHint]=useState(null)
   const [result, setResult] = useState(null)
   const [finaleReady,setFinaleReady]=useState(false)
-  const [sound, setSound] = useState(()=>prefs?.sound!==false)
-  const [clockSnap,setClockSnap]=useState(null),[postGame,setPostGame]=useState(null),[,setTick]=useState(0)
+  const [sound, setSound] = useState(true)
   const [promotion, setPromotion] = useState(null)
   const [evalText, setEvalText] = useState('0.0')
   const [evalPercent,setEvalPercent]=useState(50)
@@ -65,53 +62,6 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   const isAi = mode === 'ai'
     const showEvaluation = true
   const isOver = game.isGameOver()
-
-  // ---- Live match identity panels (4.1.0) -------------------------------------------------------
-  // Online: identities + role + category rating come from the server's own account records.
-  // Computer: the opponent is labelled as a computer and shows the profile's defined rating.
-  const category = online?.category || prefs?.defaultCategory || 'rapid'
-  const myRating = user?.ratings?.[category] ?? (category === 'rapid' ? user?.rating : undefined)
-  const identities = useMemo(() => {
-    if (mode === 'analysis') return null
-    if (online?.players?.length) {
-      const own = online.players.find(p => p.username === user?.username)
-      const make = p => ({ ...p, isYou: !!own && p.username === own.username })
-      const w = online.players.find(p => p.color === 'white'), b = online.players.find(p => p.color === 'black')
-      return { white: w && make(w), black: b && make(b) }
-    }
-    const me = { username: user?.username || 'Guest', role: user ? (user.role || 'PLAYER') : 'GUEST', avatar: user?.avatar, rating: user ? myRating : undefined, category, isYou: true }
-    if (isAi) return { white: { ...me, color: 'white' }, black: { username: bot.name, role: 'COMPUTER', botAvatar: bot.avatar, rating: bot.rating, ratingLabel: 'Engine', color: 'black', subtitle: 'Computer opponent' } }
-    return { white: { ...me, color: 'white', subtitle: 'Player 1' }, black: { username: 'Player 2', role: 'GUEST', color: 'black', subtitle: 'Same device' } }
-  }, [mode, online?.players, user?.username, user?.role, user?.avatar, myRating, category, isAi, bot])
-  const clockFor = color => {
-    if (!clockSnap) return null
-    const { snap, at, frozen } = clockSnap
-    let v = snap[color]
-    if (!frozen && snap.running && snap.turn === color) v = Math.max(0, v - (Date.now() - at))
-    return v
-  }
-  useEffect(() => { if (online?.clock) setClockSnap({ snap: online.clock, at: Date.now() }); setPostGame(null) }, [online?.code])
-  useEffect(() => {
-    if (!clockSnap || clockSnap.frozen) return undefined
-    const id = setInterval(() => setTick(n => n + 1), 250)
-    return () => clearInterval(id)
-  }, [clockSnap])
-  const persistReady = useRef(false)
-  useEffect(() => {
-    if (!persistReady.current) { persistReady.current = true; return }
-    if (!setPref) return
-    setPref('botId', bot.id); setPref('aiLevel', level); setPref('premove', premove); setPref('coachVoice', coachVoice); setPref('sound', sound)
-  }, [bot, level, premove, coachVoice, sound])
-  const bottomColor = orientation === 'w' ? 'white' : 'black'
-  const panelFor = (color, position) => {
-    const id = identities?.[color]
-    if (!id) return null
-    const activeTurn = !result && !isOver && (online ? clockSnap?.snap?.turn === color && !clockSnap?.frozen : (game.turn() === color[0]))
-    return <PlayerPanel key={`${position}-${color}`} identity={id} position={position} isYou={id.isYou === true && !!online} clockMs={online ? clockFor(color) : null}
-      active={activeTurn} online={online ? id.online : null}
-      change={postGame && !postGame.unrated ? postGame.changes?.[color] : null}
-      finalRating={postGame && !postGame.unrated ? postGame.after?.[color] : null} />
-  }
 
   useEffect(()=>{setTheme(initialTheme || 'classic')},[initialTheme])
 
@@ -175,7 +125,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   }
 
   useEffect(()=>{
-    if(!alwaysShowBrilliantMove||!engineRef.current?.ready||isOver)return
+    if(!isAi||(!user?.isAdmin&&!alwaysShowBrilliantMove)||!engineRef.current?.ready||isOver)return
     let cancelled=false
     engineRef.current.analyze(fen,{depth:14,multipv:5,movetime:1100}).then(analysis=>{
       if(cancelled)return
@@ -184,7 +134,7 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
       setAdminHint(brilliant||great||best||fallback)
     }).catch(()=>{})
     return()=>{cancelled=true}
-  },[fen,isOver,alwaysShowBrilliantMove,engineState])
+  },[fen,isAi,isOver,user?.isAdmin,alwaysShowBrilliantMove,engineState])
 
   useEffect(()=>{
     if(!showEvaluation || !engineRef.current?.ready || isOver) return
@@ -257,19 +207,17 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
   useEffect(() => {
     if (!online?.socket) return undefined
     const applyRemote = move => {
-      if(move?.clock)setClockSnap({snap:move.clock,at:Date.now()})
       const next = new Chess(game.fen())
       try { const made=next.move({from:move.from,to:move.to,promotion:move.promotion||'q'}); if(made) { commit(next,made,true); if(premoveDraft) { const queued=next.move({from:premoveDraft.from,to:premoveDraft.to,promotion:'q'}); if(queued) commit(next,queued,false); setPremoveDraft(null) } } } catch { setPremoveDraft(null) }
     }
     const sync = payload => {
       if (payload?.code !== online.code) return
-      if(payload.clock)setClockSnap({snap:payload.clock,at:Date.now()})
       const next = new Chess()
       try { (payload.moves||[]).forEach(m=>next.move({from:m.from,to:m.to,promotion:m.promotion||'q'})); setGame(next);setFen(next.fen());setHistory(next.history({verbose:true}));setLastMove(payload.moves?.length?payload.moves[payload.moves.length-1]:null);setSelected('');setTargets([]) } catch {}
     }
-    const finish = data => { if(data?.code===online.code){setPostGame(data.rated?{changes:data.changes,after:data.ratings?.after}:{unrated:true});setClockSnap(c=>c?{...c,frozen:true}:c)} if(data?.code===online.code) setResult({title:data.reason==='checkmate'?'CHECKMATE':data.result==='draw'?'DRAW':'GAME OVER',detail:`${data.result} · ${data.reason}`,reason:data.reason}) }
-    const onClock=c=>setClockSnap({snap:c,at:Date.now()});online.socket.on('clock-sync',onClock);online.socket.on('opponent-move',applyRemote);online.socket.on('move-rejected',sync);online.socket.on('game-over',finish)
-    return ()=>{online.socket.off('clock-sync',onClock);online.socket.off('opponent-move',applyRemote);online.socket.off('move-rejected',sync);online.socket.off('game-over',finish)}
+    const finish = data => { if(data?.code===online.code) setResult({title:data.reason==='checkmate'?'CHECKMATE':data.result==='draw'?'DRAW':'GAME OVER',detail:`${data.result} · ${data.reason}`,reason:data.reason}) }
+    online.socket.on('opponent-move',applyRemote);online.socket.on('move-rejected',sync);online.socket.on('game-over',finish)
+    return ()=>{online.socket.off('opponent-move',applyRemote);online.socket.off('move-rejected',sync);online.socket.off('game-over',finish)}
   },[online,fen,premoveDraft])
 
   useEffect(() => {
@@ -293,21 +241,20 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
     setSelected(''); setTargets([]); setThinking(false); setPromotion(null); setPremoveDraft(null);setAnalysisLines([]);setEvalText('0.0');setEvalPercent(50);setReviewResults([]);setAdminHint(null);finaleRef.current='';setFinaleReady(false)
   }
 
-  const arrowFrom = alwaysShowBrilliantMove && adminHint?.from
+  const arrowFrom = isAi && (user?.isAdmin||alwaysShowBrilliantMove) && adminHint?.from
     ? squareCenter(adminHint.from, orientation) : null
-  const arrowTo = alwaysShowBrilliantMove && adminHint?.to
+  const arrowTo = isAi && (user?.isAdmin||alwaysShowBrilliantMove) && adminHint?.to
     ? squareCenter(adminHint.to, orientation) : null
 
   if (isAi && !aiReady) {
     return <section className="native-game ai-setup"><header className="game-topline"><button className="subtle-button" onClick={onExit}>← Back</button><div><span className="eyebrow">CHESSMATE ARENA</span><h1>VS Computer Setup</h1></div></header><div className="ai-setup-panel"><div className="ai-setup-heading"><span className="eyebrow">01 · CHOOSE YOUR OPPONENT</span><h2>Select your rival</h2><p>Pick an opponent and strength before the match begins.</p></div><div className="bot-choice-grid">{BOT_PROFILES.map(profile=><button type="button" key={profile.id} className={`bot-choice ${bot.id===profile.id?'selected':''}`} onClick={()=>{setBot(profile);setLevel(profile.level)}}><span className="bot-avatar">{({beginner:'♟',club:'♞',fischer:'♛',master:'♚',mittens:'🐈',stockfish:'⚙'})[profile.id]}</span><b>{profile.name}</b><small>{profile.rating} ELO</small><i>{bot.id===profile.id?'SELECTED':'SELECT'}</i></button>)}</div><label className="ai-level-label">ENGINE STRENGTH <strong>{['Beginner','Easy','Club','Master','Expert'][Math.max(0,Math.min(4,level))]}</strong><input type="range" min="0" max="4" value={level} onChange={e=>setLevel(Number(e.target.value))}/></label><button className="ai-start-button" onClick={()=>{reset();setAiReady(true)}}>♟ START MATCH</button></div></section>
   }
 
-  return <section className={`native-game theme-${fx || 'classic'} piece-style-${fx || 'classic'}`}>
+  return <section className={`native-game theme-${fx || 'classic'}`}>
     <header className="game-topline"><button className="subtle-button" onClick={onExit}>← Back</button><div><span className="eyebrow">CHESSMATE ARENA</span><h1>{mode === 'ai' ? 'Play vs Computer' : mode === 'analysis' ? 'Analysis Board' : mode === 'local' ? 'Two Players' : mode==='ranked'?'Ranked Match':'Play with Friends'}</h1></div><button className="subtle-button" onClick={()=>setOrientation(o=>o==='w'?'b':'w')}>⇅ Flip board</button></header>
     <span id="home-sound-toggle" aria-pressed={sound} hidden/>
     <div className="game-layout">
       <div className="board-column">
-        <div className="identity-stack identity-top">{panelFor(bottomColor==='white'?'black':'white','top')}</div>
         <div className={`board-stage ${showEvaluation ? 'has-evaluation' : ''}`}>
           {showEvaluation && <aside className={`eval-rail eval-${theme.replace('board_','')}`} aria-label={`Position evaluation ${evalText}`}>
             <span className="eval-rail-label">BLACK</span>
@@ -343,7 +290,6 @@ export default function ChessBoard({ mode='local', user, onExit, initialTheme='c
           {result && (result.reason!=='checkmate'||finaleReady) && <div className={`checkmate-overlay ${fx || 'classic'}`}><div className="finale-sparkles">{Array.from({length:26},(_,i)=><i key={i} style={{'--i':i}}>{['✦','✧','♛','❖','❄'][i%5]}</i>)}</div><div className="finale-content"><span>CHESSMATE ARENA</span><strong>{result.title}</strong><p>{result.detail}</p><button onClick={reset}>Play again</button></div></div>}
         </div>
         </div>
-        <div className="identity-stack identity-bottom">{panelFor(bottomColor,'bottom')}</div>
       </div>
     </div>
     {promotion&&<div className="promotion-backdrop"><div className="promotion-panel"><h3>Promote pawn</h3>{['q','r','b','n'].map(p=><button key={p} onClick={()=>doMove(promotion.from,promotion.to,p)}>{p.toUpperCase()}</button>)}</div></div>}

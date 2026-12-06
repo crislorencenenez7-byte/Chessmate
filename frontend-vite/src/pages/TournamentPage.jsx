@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Trophy, Users, Swords, RefreshCw } from 'lucide-react'
 import './FeaturePages.css'
 
-const API = window.CHESSMATE_API_URL || ''
+import { API_BASE } from '../services/api.js'
+const API = API_BASE
 
 export default function TournamentPage({ user, token, onNotice }) {
   const [data, setData] = useState({ entries: [], matches: [], registeredCount: 0, required: 6, champion: null })

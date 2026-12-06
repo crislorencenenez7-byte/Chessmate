@@ -57,28 +57,20 @@ if (missingAssets.length) {
   process.exit(1);
 }
 
-// Validate service-worker precache files.
-const sw = fs.readFileSync(path.join(pub, 'sw.js'), 'utf8');
-const coreMatch = sw.match(/const CORE\s*=\s*\[([\s\S]*?)\];/);
-
-if (!coreMatch) {
-  console.error('Service-worker CORE precache list not found.');
+// Validate the React app's actual shell service worker.
+const swPath = path.join(pub, 'experimental-react', 'sw.js');
+if (!fs.existsSync(swPath)) {
+  console.error('React service worker is missing.');
   process.exit(1);
 }
-
-const precache = [
-  ...coreMatch[1].matchAll(/["'](\.\/[^"']+)["']/g)
-].map(match => match[1]);
-
-const missingCache = precache.filter(file =>
-  !fs.existsSync(path.join(pub, file.replace(/^\.\//, '')))
-);
-
-if (missingCache.length) {
-  console.error('Missing service-worker precache files:', missingCache.join(', '));
-  process.exit(1);
+const sw = fs.readFileSync(swPath, 'utf8');
+for (const marker of ["CACHE_NAME", "cache.add(appRoot)", "request.mode === 'navigate'", "caches.match(appRoot)"]) {
+  if (!sw.includes(marker)) {
+    console.error('React service worker check failed:', marker);
+    process.exit(1);
+  }
 }
 
 console.log(
-  `Release check passed: React homepage + ${required.length} required files + ${assets.length} React assets + ${precache.length} precache paths.`
+  `Release check passed: React homepage + ${required.length} required files + ${assets.length} React assets + React shell service-worker checks.`
 );

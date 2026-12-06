@@ -276,52 +276,6 @@ async function loadTacoEvent() {
   }
 }
 
-
-/* ------------------------------------------------------------------ first-run cinematic introduction (no skip; replay from Home) */
-const INTRO_SEEN_KEY = "cm_full_intro_seen_v1";
-const INTRO_SCENES = [
-  { eyebrow:"WELCOME TO THE ARENA", title:"Welcome to ChessMate", copy:"Your chess journey starts here. Learn the modes, understand the tools, and discover the community features before your first move.", facts:["PLAY · LEARN · COMPETE","Your next move starts here"] },
-  { eyebrow:"CHOOSE YOUR CHALLENGE", title:"Nine ways to play", copy:"Ranked Match pairs you for ELO. Play with Friends uses private rooms. Play vs Computer offers six opponent profiles. Two Players shares one device. Analysis Board lets you explore positions. Leaderboard shows top ratings. Match History stores your recent online games. Clans lets you create or join a team. Tournament Mode is the Clan championship.", facts:["RANKED · FRIENDS · COMPUTER","LOCAL · ANALYSIS · LEADERBOARD","HISTORY · CLANS · TOURNAMENT"] },
-  { eyebrow:"THE CHESSBOARD", title:"Every move matters", copy:"Select a piece and choose a legal destination. ChessMate validates moves and handles check, checkmate, castling, en passant, and pawn promotion. In computer games, choose your opponent and strength before starting. Analysis Board is for exploring positions; it is not a rated match.", facts:["LEGAL MOVE HIGHLIGHTS","PROMOTION & SPECIAL MOVES","CHECKMATE AND DRAW DETECTION"] },
-  { eyebrow:"GROW AS A PLAYER", title:"Ratings, records and progress", copy:"Ranked games can change your ELO when the online backend is connected. The Leaderboard displays the community standings, while Match History shows your recent games. Local and computer games are available without a hosted backend; online features need the ChessMate server.", facts:["ELO · RANKS · MATCH HISTORY","ONLINE FEATURES NEED SERVER ACCESS"] },
-  { eyebrow:"COMMUNITY", title:"Clans and tournaments", copy:"Create a Clan or join one with an invite code, then build a roster of three to five players. Register an eligible Clan for the six-Clan championship. Tournament results and rewards are handled by authorized staff.", facts:["CLAN ROSTERS: 3–5 PLAYERS","CHAMPIONSHIP: 6 REGISTERED CLANS"] },
-  { eyebrow:"OFFICIAL WORD FROM THE TEAM", title:"Admin Announcements", copy:"When an authorized Admin or Owner publishes a global announcement, it appears for connected players with the sender's role. The current announcement notice automatically disappears after seven seconds. Watch the Home screen for important updates.", facts:["GLOBAL PLAYER NOTICES","ADMIN / OWNER ROLE LABELS"] },
-  { eyebrow:"LIVE COMMUNITY EVENTS", title:"Events Board and your first game", copy:"The Admin Event Panel controls live events. The currently configured event is Raining Tacos, shown on the Main Page only; its sound requires a user tap and does not play during chess games. You have reached the end of the full introduction. Welcome to ChessMate!", facts:["EVENT STATUS · START / END","REPLAY THIS GUIDE FROM HOME"] }
-];
-let introIndex = 0;
-function renderIntroScene() {
-  const scene = INTRO_SCENES[introIndex];
-  $("intro-progress").textContent = `${String(introIndex + 1).padStart(2,"0")} / ${String(INTRO_SCENES.length).padStart(2,"0")}`;
-  $("intro-eyebrow").textContent = scene.eyebrow;
-  $("intro-title").textContent = scene.title;
-  $("intro-copy").textContent = scene.copy;
-  $("intro-facts").replaceChildren(...scene.facts.map(text => { const item=document.createElement("span"); item.textContent=text; return item; }));
-  $("intro-step-label").textContent = introIndex === INTRO_SCENES.length - 1 ? "Introduction complete" : "Please continue through the full guide";
-  $("intro-next").innerHTML = introIndex === INTRO_SCENES.length - 1 ? 'Enter ChessMate <span aria-hidden="true">♟</span>' : 'Continue <span aria-hidden="true">→</span>';
-  $("intro-art").dataset.scene = String(introIndex);
-  $("intro-cinematic").dataset.scene = String(introIndex);
-  const stage = $("intro-stage");
-  stage.classList.remove("scene-enter");
-  void stage.offsetWidth;
-  stage.classList.add("scene-enter");
-}
-function openIntroduction() {
-  introIndex = 0;
-  renderIntroScene();
-  $("intro-cinematic").hidden = false;
-  document.body.classList.add("intro-open");
-  $("intro-next").focus();
-}
-function closeIntroduction() {
-  $("intro-cinematic").hidden = true;
-  document.body.classList.remove("intro-open");
-  store(INTRO_SEEN_KEY, "1");
-}
-function advanceIntroduction() {
-  if (introIndex < INTRO_SCENES.length - 1) { introIndex++; renderIntroScene(); return; }
-  closeIntroduction();
-}
-
 /* ------------------------------------------------------------------ generic UI */
 function show(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
@@ -1941,8 +1895,6 @@ function setupUI() {
     `<div style="background:${((i % 4) + Math.floor(i / 4)) % 2 ? "var(--dark)" : "var(--light)"}">${p ? `<img src="./pieces/${p}.svg" alt="">` : ""}</div>`).join("");
 
   $("open-shop").onclick = openShop;
-  $("replay-intro").onclick = openIntroduction;
-  $("intro-next").onclick = advanceIntroduction;
   $("open-profile").onclick = async () => { if (!token) { toast("Log in to view your profile."); authMode="login"; updateAuth(); show("auth"); return; } show("profile"); try { await loadEconomy(); await loadClan(); } catch(e) { toast(e.message); } };
   $("topup-10").onclick = async () => {
     if (!token) return toast("Log in first.");
@@ -2367,7 +2319,6 @@ socket.on("notice", t => {
 setupUI();
 refreshMe().then(() => {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");
-  if (store(INTRO_SEEN_KEY) !== "1") openIntroduction();
   if (requestedMode === "admin") {
     if (user?.isAdmin) $("admin-open")?.click();
     else toast("Admin access required.");

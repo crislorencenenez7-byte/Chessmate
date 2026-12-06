@@ -23,6 +23,14 @@
 
 <div id="pwa-banner" class="pwa-banner" hidden><span id="pwa-message">Install ChessMate for quick access.</span><button id="pwa-action" class="small primary" type="button">Install</button><button id="pwa-close" class="small ghost" type="button" aria-label="Dismiss">×</button></div>
 
+<section id="update-banner" class="update-banner" hidden aria-live="polite">
+  <div class="update-banner-top">
+    <strong id="update-title">ChessMate Scheduled Update</strong>
+    <span class="update-timer">Timer: <b id="update-countdown">15:00</b></span>
+  </div>
+  <p><strong>Date:</strong> <time id="update-date"></time></p>
+  <p><strong>Description:</strong> <span id="update-description"></span></p>
+</section>
 
 <main>
 
@@ -298,6 +306,24 @@
       <p id="event-status" class="notice" aria-live="polite">Checking event status…</p>
     </div>
 
+    <div class="admin-feature-panel admin-release-panel">
+      <h3>Update & Release Panel</h3>
+      <p class="muted">Check the current ChessMate release and scheduled update status.</p>
+      <div class="release-info-grid">
+        <div class="release-info-card">
+          <span>Current Version</span>
+          <strong id="admin-release-version">Checking…</strong>
+        </div>
+        <div class="release-info-card">
+          <span>Update Banner</span>
+          <strong id="admin-release-status">Checking…</strong>
+        </div>
+      </div>
+      <p id="admin-release-date" class="release-date">Checking release schedule…</p>
+      <button id="admin-refresh-release" class="secondary" type="button">Refresh Update Status</button>
+      <p id="admin-release-note" class="notice" aria-live="polite">Release information loads from the published update configuration.</p>
+    </div>
+
     <div class="admin-feature-panel admin-royal-panel">
       <div class="admin-royal-head"><h3>Admin Royal Board</h3><span class="admin-only-badge">ADMIN ONLY</span></div>
       <p class="muted">Exclusive to verified administrators. The server selects it automatically whenever an Admin is playing. It is not sold in the cosmetics shop and regular players cannot equip it.</p>
@@ -316,16 +342,6 @@
       </ol>
       <button id="admin-royal-replay" class="secondary" type="button">Preview Checkmate Animation</button>
       <p id="admin-royal-note" class="notice" aria-live="polite">Preview only. No game, rating or result is affected.</p>
-    </div>
-
-    <div class="admin-feature-panel">
-      <h3>Release Monitor</h3>
-      <p class="muted">Monitor the published version and scheduled release status.</p>
-      <p>Version: <strong id="admin-release-version">Checking…</strong></p>
-      <p>Status: <strong id="admin-release-status">Checking…</strong></p>
-      <p id="admin-release-date" class="muted">Checking release schedule…</p>
-      <p id="admin-release-note" class="notice" aria-live="polite"></p>
-      <button id="admin-refresh-release" class="secondary" type="button">Refresh Release Status</button>
     </div>
   </div>
 </section>
@@ -349,6 +365,6 @@
 <script src="./config.js"></script>
 <script src="https://cdn.socket.io/4.8.1/socket.io.min.js" onerror="this.onerror=null;this.src='https://chessmate-api-djx5.onrender.com/socket.io/socket.io.js'"></script>
 <script type="module" src="./app.js"></script>
-<script defer src="./legacy-pwa.js"></script>
+<script defer src="./pwa.js"></script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 {
-  "enabled": false,
-  "version": "4.1.5",
-  "title": "ChessMate v4.1.5",
+  "enabled": true,
+  "version": "4.1.0",
+  "title": "ChessMate 4.1.0 — Full System Upgrade",
   "description": [
-    "Video-style cinematic chessboard introduction",
-    "Animated chess pieces, camera transitions and lighting effects"
+    "ChessMate frontend and backend release",
+    "Admin Dashboard and scheduled event improvements",
+    "Persistent announcements and board equip fixes"
   ],
-  "countdownMinutes": 0
+  "scheduledAt": "2026-12-13T12:00:00+08:00"
 }

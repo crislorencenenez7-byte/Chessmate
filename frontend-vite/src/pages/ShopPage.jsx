@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ShoppingBag, Gem, RefreshCw, Package } from 'lucide-react'
 import './FeaturePages.css'
-const API = window.CHESSMATE_API_URL || ''
+import { API_BASE } from '../services/api.js'
+const API = API_BASE
 export default function ShopPage({token,onNotice}){
  const [catalog,setCatalog]=useState([]),[wallet,setWallet]=useState(null),[ledger,setLedger]=useState([]),[busy,setBusy]=useState(false),[reference,setReference]=useState('')
  async function load(){if(!token)return;try{const [a,b,c]=await Promise.all([`${API}/api/economy/catalog`,`${API}/api/economy/me`,`${API}/api/economy/ledger`].map((p)=>fetch(p,{headers:{Authorization:`Bearer ${token}`}})));const x=await a.json(),y=await b.json(),z=await c.json();if(!a.ok||!b.ok)throw Error(x.error||y.error||'Could not load shop');setCatalog(x.cosmetics||[]);setWallet(y);setLedger(z.transactions||[])}catch(e){onNotice(e.message)}}
