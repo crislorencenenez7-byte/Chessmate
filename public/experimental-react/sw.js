@@ -1,4 +1,5 @@
-const CACHE_NAME = 'chessmate-react-shell-v6';
+const CACHE_NAME = 'chessmate-react-shell-v7';
+const RESOURCE_API = 'https://chessmate-api-djx5.onrender.com';
 const appRoot = new URL('./', self.registration.scope).href;
 const legacyPage = new URL('legacy.html', appRoot).href;
 
@@ -84,8 +85,36 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
+
+  // Read only SHA-256-verified resource copies.
+  // ResourceCenter owns writes after successful size and hash verification.
+  if (url.origin === RESOURCE_API && url.pathname.startsWith('/resources/')) {
+    event.respondWith(
+      caches.open('chessmate-resource-packs-v1').then(cache =>
+        cache.match(request).then(cached => cached || fetch(request))
+      )
+    );
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/') || url.pathname.includes('/socket.io/') || url.pathname.endsWith('/update.json')) return;
+
+  // The game already bundles Stockfish. If its verified optional resource
+  // pack is installed, use that cached JS/WASM copy; otherwise keep the
+  // existing same-origin bundled engine as fallback.
+  const engineFiles = {
+    '/engine/stockfish-19-lite-single.js': `${RESOURCE_API}/resources/stockfish/stockfish-19-lite-single.js`,
+    '/engine/stockfish-19-lite-single.wasm': `${RESOURCE_API}/resources/stockfish/stockfish.wasm`
+  };
+  const resourceCopy = engineFiles[url.pathname];
+  if (resourceCopy) {
+    event.respondWith(
+      caches.match(resourceCopy).then(cached => cached || caches.match(request).then(local => local || fetch(request)))
+    );
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(

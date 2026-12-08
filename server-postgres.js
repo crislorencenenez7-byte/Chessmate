@@ -50,6 +50,15 @@ const SECRET = process.env.JWT_SECRET;
 // Local same-origin Termux use does not need any CORS configuration.
 app.use((req, res, next) => {
   const origin = req.headers.origin;
+
+  // Resource packs are public static assets; allow cross-origin downloads.
+  // Private API routes remain restricted to FRONTEND_ORIGIN below.
+  if (req.path === "/resources" || req.path.startsWith("/resources/")) {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  }
+
   if (origin && FRONTEND_ORIGIN && origin === FRONTEND_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -61,6 +70,12 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: "6mb" }));
+app.use("/resources", express.static(path.join(__dirname, "resource-packs"), {
+  maxAge: "1y",
+  immutable: true,
+  fallthrough: false
+}));
+
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "ChessMate API", version: require("./package.json").version, routes: ["/api/announcement", "/api/event", "/api/economy/equip"] }));

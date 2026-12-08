@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { io } from 'socket.io-client'
-import { Crown,Film,Play,Pause,RotateCcw,Swords,Users,Cpu,ChartNoAxesCombined,Trophy,History,Bell,ChevronRight,Zap,Shield,Menu,X,LogIn,LogOut,UserPlus,RefreshCw,ShoppingBag,UserCircle,Castle,Diamond,BadgeCheck } from 'lucide-react'
+import { Crown,Film,Play,Pause,RotateCcw,Swords,Users,Cpu,ChartNoAxesCombined,Trophy,History,Bell,ChevronRight,Zap,Shield,Menu,X,LogIn,LogOut,UserPlus,RefreshCw,ShoppingBag,UserCircle,Castle,Diamond,BadgeCheck,HardDriveDownload } from 'lucide-react'
 import ChessBoard from './components/board/ChessBoard.jsx'
 import DiamondShop from './components/shop/DiamondShop.jsx'
 import HomeDashboard from './pages/HomeDashboard.jsx'
@@ -14,6 +14,7 @@ import SpectatePage from './pages/SpectatePage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import AdminTools from './pages/AdminTools.jsx'
 import UpdateCenter from './pages/UpdateCenter.jsx'
+import ResourceCenter from './pages/ResourceCenter.jsx'
 import { CATEGORY_LABEL,CATEGORY_CLOCK } from './utils/identity.js'
 import './pages/features410.css'
 import UpdateTimerBanner from './components/UpdateTimerBanner.jsx'
@@ -32,7 +33,7 @@ const MODES=[
  {id:'local',title:'Two Players',desc:'Play on the same device',icon:Swords,tag:'LOCAL'},
  {id:'analysis',title:'Analysis Board',desc:'Explore positions and moves',icon:ChartNoAxesCombined,tag:'IMPROVE'},
 ]
-const NAV=[['Overview',ChartNoAxesCombined],['Game Introduction',Film],['Friends',Users],['Spectate',Swords],['Feedback',Bell],['Updates',Zap],['Settings',Menu],['Leaderboard',Trophy],['Game History',History],['Diamond Shop',ShoppingBag],['Profile',UserCircle],['Clans & Tournament',Castle]]
+const NAV=[['Overview',ChartNoAxesCombined],['Game Introduction',Film],['Friends',Users],['Spectate',Swords],['Feedback',Bell],['Updates',Zap],['Resources',HardDriveDownload],['Settings',Menu],['Leaderboard',Trophy],['Game History',History],['Diamond Shop',ShoppingBag],['Profile',UserCircle],['Clans & Tournament',Castle]]
 
 export default function App(){
  const [active,setActive]=useState('Overview'),[menuOpen,setMenuOpen]=useState(false)
@@ -165,6 +166,7 @@ export default function App(){
   {screen==='home'&&active==='Spectate'&&<SpectatePage user={user} socket={socketReady?socketRef.current:null} socketReady={socketReady} onNotice={setNotice} initialCode={spectateCode}/>}
   {screen==='home'&&active==='Feedback'&&<FeedbackPage user={user} socket={socketReady?socketRef.current:null} onNotice={setNotice}/>}
   {screen==='home'&&active==='Updates'&&<UpdateCenter/>}
+  {screen==='home'&&active==='Resources'&&<ResourceCenter onNotice={setNotice} />}
   {screen==='home'&&active==='Settings'&&<SettingsPage user={user} prefs={prefs} setPref={setPref} status={prefsStatus} retry={retryPrefs}/>}
   {screen==='home'&&active==='Admin Tools'&&<AdminTools user={user} onNotice={setNotice}/>}
   {invite&&Date.now()<invite.expiresAt&&screen!=='game'&&<div className="modal-backdrop"><div className="modal invite-modal"><h3>{invite.from} invited you to play</h3><p>{CATEGORY_LABEL[invite.category]} · {CATEGORY_CLOCK[invite.category]} · unrated friendly</p><div className="f-actions"><button className="primary" onClick={()=>{socketRef.current?.emit('join-room',invite.code);setInvite(null)}}>Accept</button><button className="ghost" onClick={()=>setInvite(null)}>Decline</button></div></div></div>}
