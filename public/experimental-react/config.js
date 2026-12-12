@@ -1,2 +1,2 @@
-// Advance preview: API disabled until a separate staging backend is configured.
-window.CHESSMATE_API_URL = "";
+// ChessMate Advance Server API
+window.CHESSMATE_API_URL = "https://chessmate-api-djx5.onrender.com";
