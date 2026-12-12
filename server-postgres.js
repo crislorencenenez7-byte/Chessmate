@@ -23,8 +23,14 @@ const { pool, initDb, initAdminSettings } = require("./db");
 
 const app = express();
 const server = http.createServer(app);
-const FRONTEND_ORIGIN = (process.env.FRONTEND_ORIGIN || "").trim();
-const io = new Server(server, { cors: { origin: FRONTEND_ORIGIN || "*" } });
+const FRONTEND_ORIGINS = (process.env.FRONTEND_ORIGIN || "")
+  .split(",")
+  .map(origin => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+const io = new Server(server, {
+  cors: { origin: FRONTEND_ORIGINS.length ? FRONTEND_ORIGINS : "*" }
+});
 
 const PORT = process.env.PORT || 3000;
 
@@ -38,7 +44,7 @@ const SECRET = process.env.JWT_SECRET;
 // Local same-origin Termux use does not need any CORS configuration.
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && FRONTEND_ORIGIN && origin === FRONTEND_ORIGIN) {
+  if (origin && FRONTEND_ORIGINS.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
