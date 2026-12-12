@@ -49,6 +49,8 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: "6mb" }));
+app.use(express.static(path.join(__dirname, "public", "advance-app")));
+app.use("/experimental-react", express.static(path.join(__dirname, "public", "advance-app")));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "ChessMate API", version: require("./package.json").version, routes: ["/api/announcement", "/api/event", "/api/economy/equip"] }));
@@ -1346,6 +1348,12 @@ initDb()
   .then(() => initAdminSettings())
   .then(() => {
 app.use("/api", (req, res) => res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` }));
+
+app.get("*", (req, res, next) => {
+  const indexFile = path.join(__dirname, "public", "advance-app", "index.html");
+  if (fs.existsSync(indexFile)) return res.sendFile(indexFile);
+  next();
+});
 
 server.listen(PORT, "0.0.0.0", () => {
       console.log(`ChessMate PostgreSQL server listening on port ${PORT}`);

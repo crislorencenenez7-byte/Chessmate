@@ -1,2 +1,2 @@
-// Advance preview: API disabled until a separate staging backend is configured.
+// Advance Server is served by the same Render service as its API.
 window.CHESSMATE_API_URL = "";

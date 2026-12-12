@@ -45,6 +45,12 @@ npm run build
 
 The Vite production build is written to root `public/`, which Express serves. The GitHub Pages workflow also installs and builds `frontend-vite` before publishing this directory.
 
+## Run automated tests
+
+```bash
+npm test
+```
+
 ## Run the backend
 
 Create a root `.env` using `.env.example`, configure `DATABASE_URL` and `JWT_SECRET`, then run:

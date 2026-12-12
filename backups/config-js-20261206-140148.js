@@ -1,0 +1,1 @@
+// Advance Server is served by the same Render service as its API.\nwindow.CHESSMATE_API_URL = '';\n

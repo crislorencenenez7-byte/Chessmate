@@ -18,6 +18,12 @@
 - Kept `VITE_MAINTENANCE_MODE=true` in both `.env.development` and `.env.production`.
 - Kept the legacy `ship.sh` release script disabled. No GitHub push or deployment was performed.
 
+## Additional source audit fixes (2026-12-12)
+
+- Fixed the local development API/Socket.IO port mismatch: the frontend now uses same-origin `/api` and `/socket.io` requests in development, and Vite proxies both to the backend's documented default port `3000`.
+- Added a root `npm test` script and a regression test that checks the frontend API base, both Vite proxy targets, and the backend default port.
+- Automated Node tests pass in the source-only environment. A full Vite production build and live PostgreSQL/browser checks still require dependency installation and runtime services; they are not claimed as passed.
+
 ## Automated checks performed
 
 - ZIP archive integrity: PASS.

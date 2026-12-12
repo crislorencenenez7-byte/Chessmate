@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "version": "4.1.0",
+  "title": "ChessMate 4.1.0 \u2014 Full System Upgrade",
+  "description": [
+    "ChessMate frontend and backend release",
+    "Seven-category Full System Upgrade",
+    "Timed advance-server to main promotion after checks pass"
+  ],
+  "scheduledAt": "2026-12-13T12:00:00+08:00"
+}

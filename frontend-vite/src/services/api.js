@@ -1,4 +1,4 @@
-export const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:3101' : (window.CHESSMATE_API_URL || '')
+export const API_BASE = import.meta.env.DEV ? '' : (window.CHESSMATE_API_URL || '')
 export const readToken = () => {
   try { return localStorage.getItem('chessmate_token') || localStorage.getItem('cm_token') || '' }
   catch { return '' }
