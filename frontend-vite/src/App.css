@@ -187,3 +187,191 @@ footer span{color:var(--accent);padding:0 6px}
 .update-feature-grid h2{font-size:17px;margin:11px 0 7px}
 .update-feature-grid p{font-size:12px;color:var(--muted);line-height:1.65;margin:0}
 @media(max-width:720px){.update-feature-grid{grid-template-columns:1fr}.update-cinematic{height:430px}.update-cinematic-shade{background:linear-gradient(90deg,rgba(5,9,14,.88),rgba(5,9,14,.38)),linear-gradient(0deg,rgba(5,9,14,.4),transparent)}.update-cinematic-copy{left:22px;right:16px}}
+
+/* CHESSMATE ROYAL THEME — SIDEBAR & TOPBAR */
+.sidebar{
+  width:264px;
+  background:linear-gradient(180deg,#0b1221 0%,#080d18 100%);
+  border-right:1px solid #c6a65335;
+  box-shadow:8px 0 35px #0004;
+}
+.brand{color:#f4e8c4}
+.brand b{color:#e8c66f}
+.brand-mark{
+  border:1px solid #d4b45d;
+  background:linear-gradient(145deg,#493a19,#151b29);
+  color:#f0d17a;
+  box-shadow:0 0 18px #d8b65320;
+}
+.brand small{color:#a99a76}
+.side-label{color:#9b895d}
+.nav-item{
+  color:#aab5c8;
+  border:1px solid transparent;
+  border-radius:9px;
+}
+.nav-item:hover{
+  background:#17243a;
+  color:#f4e4b5;
+  border-color:#d1ad5330;
+}
+.nav-item.active{
+  background:linear-gradient(90deg,#26334b,#17243a);
+  color:#f4d47d;
+  border-color:#d7b75b55;
+  box-shadow:inset 3px 0 #e4c46c,0 0 18px #4d91e51a;
+}
+.nav-item.active>svg{color:#f0cf70}
+.nav-indicator{background:#e9c86e;box-shadow:0 0 12px #e9c86e}
+.upgrade-card{
+  border:1px solid #c5a34b66;
+  background:linear-gradient(145deg,#252b38,#111827);
+  box-shadow:0 8px 25px #0003;
+}
+.upgrade-icon{color:#f0ce72}
+.upgrade-card b{color:#f3e5bd}
+.upgrade-card p{color:#a8b2c4}
+.sidebar .upgrade-card button{color:#f0ce72}
+.profile-mini{border-color:#d2b35b35}
+.avatar,.top-avatar{
+  background:linear-gradient(145deg,#f0d17a,#86642b);
+  color:#111827;
+  box-shadow:0 0 14px #e3bd5b35;
+}
+.profile-text b{color:#f4e8c4}
+.profile-text span{color:#9eabc0}
+.main-content{
+  background:
+    radial-gradient(700px 400px at 80% 0%,#17315a30,transparent 70%),
+    #080e1a;
+}
+.topbar{
+  background:#0b1322ed;
+  border-bottom:1px solid #d4b45b38;
+  backdrop-filter:blur(16px);
+}
+.breadcrumb{color:#8492a9}
+.breadcrumb b{color:#f0dba5}
+.online-status{color:#a9b8cb}
+.online-status span{
+  background:#62b7ff;
+  box-shadow:0 0 12px #62b7ff;
+}
+.icon-button{color:#b9c5d8}
+.icon-button:hover{color:#f0cf70}
+.diamond-top-button{
+  border-color:#d2b15d66!important;
+  background:#c9a64a12!important;
+  color:#f0cf70!important;
+}
+
+/* CHESSMATE ROYAL DASHBOARD */
+.royal-dashboard{max-width:1500px}
+.royal-dashboard .eyebrow{color:#e4c36d}
+.royal-welcome h1 span{color:#e7c76f}
+.royal-welcome .date-chip{color:#e7c76f;border-color:#d4b45b66;background:#c9a64a12}
+.royal-hero{
+  border:1px solid #d5b65b77;
+  background:
+    radial-gradient(ellipse at 78% 45%,#1b579055,transparent 48%),
+    linear-gradient(115deg,#111b30,#101a2b 55%,#172c49);
+  box-shadow:0 12px 45px #0005,0 0 30px #438de51a;
+}
+.royal-hero .hero-kicker{color:#f0d27c}
+.royal-hero .hero-chess{color:#e9cc7d;text-shadow:0 0 35px #5ba7ff66}
+.royal-hero .hero-glass-label{border-color:#d9bd6a66;color:#f0d27c}
+.royal-hero .hero-bottom{border-color:#d9bd6a30;color:#b6c5d9}
+.royal-rank{
+  position:absolute;right:25px;top:22px;display:flex;align-items:center;
+  gap:8px;padding:9px 13px;border:1px solid #e1c36b66;border-radius:9px;
+  background:#081326b8;color:#f0d27c;font-size:11px
+}
+.royal-rank b{color:#fff0c2}
+.royal-section-heading h2{color:#f0e5c8}
+.royal-mode-card{
+  border:1px solid #4c79a966;
+  background:linear-gradient(145deg,#15243a,#0e1728);
+  box-shadow:inset 0 1px #ffffff08,0 8px 22px #0003;
+}
+.royal-mode-card:hover{
+  border-color:#e0bf64;
+  background:linear-gradient(145deg,#1b3150,#111d32);
+  box-shadow:0 0 22px #438de533;
+  transform:translateY(-3px)
+}
+.royal-mode-card .mode-icon{
+  color:#f0ce72;background:#d4ad4c16;border:1px solid #d4ad4c55
+}
+.royal-mode-card .mode-number{color:#8da6c5}
+.royal-mode-card .mode-tag{color:#e3c36d}
+.royal-mode-card h3{color:#f1e6ca}
+.royal-mode-card p{color:#a9b8cc}
+.royal-mode-card .mode-footer{color:#e2c16a;border-color:#d4ad4c30}
+.royal-deals{
+  display:flex;align-items:center;gap:18px;margin:24px 0;padding:22px 25px;
+  border:1px solid #d6b45d88;border-radius:15px;
+  background:radial-gradient(ellipse at 85% 50%,#24518b77,transparent 55%),linear-gradient(110deg,#28233a,#111c31);
+  box-shadow:0 10px 30px #0003
+}
+.royal-deals-icon{
+  width:55px;height:55px;flex-shrink:0;display:grid;place-items:center;
+  border-radius:14px;background:#d7b45b1c;color:#f0d17a;border:1px solid #d7b45b66
+}
+.royal-deals>div:nth-child(2){flex:1}
+.royal-deals span{font-size:9px;letter-spacing:1.7px;color:#e6c66e;font-weight:800}
+.royal-deals h2{font:800 23px Outfit;color:#f6e9c8;margin:5px 0}
+.royal-deals p{font-size:12px;color:#b2bfd1;margin:0}
+.royal-deals button,.royal-account button{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid #e0c16b;background:linear-gradient(120deg,#e4c875,#a77d32);
+  color:#111827;border-radius:9px;padding:11px 15px;font-weight:800;font-size:11px;cursor:pointer
+}
+.royal-lower-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:17px;margin-top:20px}
+.royal-stats,.royal-latest,.royal-leaderboard{
+  border:1px solid #466b9b66;background:linear-gradient(145deg,#152238,#0d1728);
+  border-radius:15px;padding:21px;min-width:0
+}
+.royal-dashboard .panel-heading h3{color:#f0e5c8}
+.royal-dashboard .panel-heading>svg{color:#e2c36f}
+.royal-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.royal-stat{padding:14px 11px;border:1px solid #49668b55;background:#0a1425;border-radius:10px;min-width:0}
+.royal-stat span,.latest-match-details span{display:block;font-size:9px;letter-spacing:1px;color:#9cacc2;font-weight:800}
+.royal-stat b{display:block;color:#f1d27a;font:800 25px Outfit;margin:8px 0;overflow-wrap:anywhere}
+.royal-stat small{font-size:10px;color:#9eafc4}
+.royal-muted{font-size:11px;color:#9eafc4;margin-top:13px}
+.latest-opponent{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #ffffff14}
+.latest-opponent-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#d5b65b1b;color:#e8c76f}
+.latest-opponent small{display:block;font-size:9px;color:#9eafc4;letter-spacing:1px}
+.latest-opponent b{display:block;color:#f2e5c5;margin-top:4px}
+.latest-match-details{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding-top:14px}
+.latest-match-details b{font-size:11px;color:#e9d49a;text-align:right;overflow-wrap:anywhere}
+.royal-empty-match{min-height:165px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;color:#e0c16c}
+.royal-empty-match b{font-size:12px;color:#e9e0cb}
+.royal-empty-match span{font-size:10px;color:#9eafc4}
+.royal-leaderboard{margin-top:18px}
+.royal-dashboard .data-row{border-color:#ffffff14}
+.royal-dashboard .data-row>span{color:#e8e2d4}
+.royal-dashboard .data-row>strong{color:#e4c36d}
+.royal-account{
+  display:flex;align-items:center;justify-content:space-between;gap:15px;
+  margin-top:18px;padding:20px;border:1px solid #d2b45b55;border-radius:13px;
+  background:linear-gradient(110deg,#17243a,#111a2b)
+}
+.royal-account h3{font:700 17px Outfit;color:#f0e5c8;margin:5px 0}
+.royal-account p{font-size:11px;color:#a9b8cc;margin:0}
+.royal-account>div:last-child{display:flex;gap:8px}
+.royal-account button{white-space:nowrap}
+@media(max-width:850px){
+  .royal-lower-grid{grid-template-columns:1fr}
+  .royal-rank{position:static;width:max-content;margin:0 0 15px auto}
+}
+@media(max-width:600px){
+  .royal-dashboard{padding:24px 15px}
+  .royal-deals{flex-wrap:wrap;padding:17px}
+  .royal-deals>div:nth-child(2){min-width:calc(100% - 80px)}
+  .royal-deals button{width:100%}
+  .royal-stat-grid{grid-template-columns:1fr}
+  .royal-account{align-items:flex-start;flex-direction:column}
+  .royal-account>div:last-child{width:100%;flex-wrap:wrap}
+  .royal-account button{flex:1}
+}
