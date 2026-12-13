@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: isAdvance ? '../public/experimental-react' : '../public',
+      outDir: process.env.VERCEL ? 'dist' : (isAdvance ? '../public/experimental-react' : '../public'),
       emptyOutDir: true,
     },
   }
