@@ -1,0 +1,33 @@
+name: Scheduled Advance Server to Main PR
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: advance-server-to-main-pr
+  cancel-in-progress: false
+
+jobs:
+  open-release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or reuse release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh pr list --base main --head advance-server --state open --json number --jq 'length' | grep -q '[1-9]'; then
+            echo "An open release PR already exists."
+          else
+            gh pr create \
+              --base main \
+              --head advance-server \
+              --title "Scheduled release: advance-server to main" \
+              --body "Scheduled 12 PM Philippine Time release. Review all changes and checks before merging. No automatic merge."
+          fi
